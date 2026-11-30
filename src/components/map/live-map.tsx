@@ -302,6 +302,8 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
   const entered = useRef(false);
   /** performance.now() at which the entrance ends; the comets start only then. */
   const revealEnd = useRef(0);
+  /** Fits the current set of places without animation; kept fresh every render for the fullscreen switch. */
+  const refit = useRef(() => {});
 
   // The view to fit: parks with their areas and all markers. Fitted again only when this set changes.
   const viewKey = JSON.stringify(boundsOf([...parks, ...markers]));
@@ -356,7 +358,17 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
         map.touchZoomRotate.disableRotation();
         map.keyboard.disableRotation();
         map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
-        map.addControl(new lib.FullscreenControl(), "top-right");
+        // Fullscreen takes the whole map block (layer toggles, level bar, legend), not only the canvas, and fits the
+        // view again to the new size (found 2026-11-30: in fullscreen the bars were missing and the view stayed small).
+        const fullscreen = new lib.FullscreenControl({ container: container.current.closest<HTMLElement>("[data-map-stage]") ?? undefined });
+        const resized = () => requestAnimationFrame(() => {
+          if (cancelled || !map) return;
+          map.resize();
+          refit.current();
+        });
+        fullscreen.on("fullscreenstart", resized);
+        fullscreen.on("fullscreenend", resized);
+        map.addControl(fullscreen, "top-right");
         map.addControl(new lib.ScaleControl({ unit: "metric" }), "bottom-left");
         // A single tile or font that fails before the first load leaves the map usable; only a map that has not
         // loaded after 15 s (style or tile server unreachable) shows the notice.
@@ -673,6 +685,10 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
     };
   }, [flowing, pathways]);
 
+  refit.current = () => {
+    const bounds = JSON.parse(viewKey) as [Position, Position] | null;
+    if (mapRef.current && bounds) mapRef.current.fitBounds(bounds, { padding: viewPadding(region !== null), maxZoom: 14, duration: 0 });
+  };
   const fitAll = () => {
     const map = mapRef.current;
     const bounds = JSON.parse(viewKey) as [Position, Position] | null;
@@ -743,7 +759,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
   const frame = (
     // data-audit-ignore: markers, popups and controls are placed by MapLibre at geographic positions, not by the
     // page layout; markers that would cover each other are spread by spreadOffsets (geo.test.ts).
-    <div data-audit-ignore className={`relative isolate overflow-hidden rounded-2xl bg-map ${className}`}>
+    <div data-audit-ignore data-map-stage={interactive ? undefined : ""} className={`relative isolate overflow-hidden rounded-2xl bg-map ${className}`}>
       <div ref={container} role="region" aria-label={label} className="size-full" />
       {state !== "ready" && (
         <p role={state === "failed" ? "alert" : "status"} className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center text-[15px] text-map-ink">
@@ -755,7 +771,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
   );
   if (!interactive) return frame;
   return (
-    <div className="grid gap-3">
+    <div data-map-stage className="grid gap-3">
       {/* In the flow above the map (never on top of it), so it covers no marker at any width. */}
       <div role="toolbar" aria-label={t.ui.layers} className="flex flex-wrap items-center gap-2">
         {available.map((key) => (

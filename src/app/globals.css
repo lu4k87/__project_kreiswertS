@@ -148,6 +148,43 @@
   }
 }
 
+/* Map in fullscreen (live-map.tsx, data-map-stage): the whole block fills the screen – bars on top, the map grows,
+   legend below. No frosted glass in there (user 2026-11-30: the whole map flickered in fullscreen): a blur over the
+   WebGL canvas that redraws every frame (comets) makes the browser recomposite the full screen each frame, so markers
+   and popups get a nearly opaque surface instead. */
+[data-map-stage]:fullscreen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--color-app);
+}
+[data-map-stage]:fullscreen > .relative {
+  display: flex;
+  flex-direction: column;
+}
+[data-map-stage]:fullscreen > .relative,
+[data-map-stage]:fullscreen [data-audit-ignore] {
+  flex: 1 1 0;
+  min-height: 0;
+}
+/* a map without bars is its own stage: edge to edge */
+[data-map-stage][data-audit-ignore]:fullscreen {
+  padding: 0;
+  border-radius: 0;
+}
+[data-map-stage]:fullscreen .maplibregl-marker *,
+[data-map-stage]:fullscreen .maplibregl-popup-content,
+[data-map-stage]:fullscreen .maplibregl-popup-close-button {
+  backdrop-filter: none;
+}
+[data-map-stage]:fullscreen .maplibregl-popup {
+  --kw-glass: light-dark(rgb(255 255 255 / 0.95), rgb(20 20 20 / 0.95));
+}
+[data-map-stage]:fullscreen .maplibregl-marker .bg-white\/72 {
+  background-color: rgb(255 255 255 / 0.94);
+}
+
 /* Interactive map (MapLibre): popups in the app's type and with a close button large enough to hit. Unlayered and
    one class more specific than maplibre-gl.css, so the order of the two style sheets does not matter. */
 /* Frosted glass (user choice 2026-11-28, Karte:A): the map shows through blurred. The dark scheme keeps more of its
