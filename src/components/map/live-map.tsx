@@ -360,14 +360,27 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
         map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
         // Fullscreen takes the whole map block (layer toggles, level bar, legend), not only the canvas, and fits the
         // view again to the new size (found 2026-11-30: in fullscreen the bars were missing and the view stayed small).
-        const fullscreen = new lib.FullscreenControl({ container: container.current.closest<HTMLElement>("[data-map-stage]") ?? undefined });
+        // It fills the window ("pseudo") instead of using the browser's Fullscreen API: with that API the map flickered
+        // and parts vanished on Chrome + NVIDIA under X11 (user 2026-11-30), although every frame Chrome rendered was
+        // complete (measured: no context loss, no resize loop, no blank frame) – a fault on the way to the screen.
+        const fullscreen = new lib.FullscreenControl({ container: container.current.closest<HTMLElement>("[data-map-stage]") ?? undefined, pseudo: true });
         const resized = () => requestAnimationFrame(() => {
           if (cancelled || !map) return;
           map.resize();
           refit.current();
         });
-        fullscreen.on("fullscreenstart", resized);
-        fullscreen.on("fullscreenend", resized);
+        // Esc leaves the window-filling view, as it would leave real fullscreen.
+        const onKey = (event: KeyboardEvent) => {
+          if (event.key === "Escape") map?.getContainer().closest(".maplibregl-pseudo-fullscreen")?.querySelector<HTMLButtonElement>(".maplibregl-ctrl-shrink")?.click();
+        };
+        fullscreen.on("fullscreenstart", () => {
+          document.addEventListener("keydown", onKey);
+          resized();
+        });
+        fullscreen.on("fullscreenend", () => {
+          document.removeEventListener("keydown", onKey);
+          resized();
+        });
         map.addControl(fullscreen, "top-right");
         map.addControl(new lib.ScaleControl({ unit: "metric" }), "bottom-left");
         // A single tile or font that fails before the first load leaves the map usable; only a map that has not
