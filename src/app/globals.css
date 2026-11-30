@@ -6,9 +6,9 @@
    2026-11-27): neutral dark grey, green only for buttons, brand cards and the map; text ≥ 14:1, secondary text
    ≥ 7:1, white on brand ≥ 7:1. The map itself stays light (style "liberty"), so its layer colours keep one value. */
 @theme {
-  --color-canvas: light-dark(#f5f2eb, #1f1f1f);        /* inset panels and fields (the page itself is surface) */
+  --color-canvas: light-dark(#f8f5ef, #1f1f1f);        /* inset panels and fields (the page itself is surface) */
   --color-surface: light-dark(#ffffff, #141414);       /* page, inputs, cards on canvas */
-  --color-app: light-dark(#f9f0dc, #0b0b0b);           /* app area on the page (app-area below): warm, light cream that reads on white (user 2026-11-30) */
+  --color-app: light-dark(#fdf8ee, #0b0b0b);           /* app area on the page (app-area below): soft milk cream, less grey than before (user 2026-11-30, Creme:A) */
   --color-ink: light-dark(#1d3127, #ededed);           /* text + headings */
   --color-muted: light-dark(#52625a, #ababab);         /* secondary text, ≥ 4.5:1 on canvas */
   --color-line: light-dark(#e1dcd1, #333333);          /* borders, dividers */
@@ -113,9 +113,9 @@
    here with the light values of @theme above (keep both in step). */
 @utility light-island {
   color-scheme: light;
-  --color-canvas: #f5f2eb;
+  --color-canvas: #f8f5ef;
   --color-surface: #ffffff;
-  --color-app: #f9f0dc;
+  --color-app: #fdf8ee;
   --color-ink: #1d3127;
   --color-muted: #52625a;
   --color-line: #e1dcd1;

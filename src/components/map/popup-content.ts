@@ -3,6 +3,7 @@
 // title and place, tags, text, every key figure, the named sites and the links. Built from DOM nodes – names from the
 // database are always set as textContent, never as HTML.
 import { DEMO } from "@/lib/demo";
+import { companyLogo } from "@/lib/company-logos";
 
 export type PopupLink = { href: string; label: string };
 export type PopupItem = { name: string; detail?: string; tag?: string };
@@ -84,8 +85,18 @@ function mark({ kind, text, colour }: PopupSpec["mark"], title: string): HTMLEle
   if (colour) tile.style.backgroundColor = colour;
   tile.setAttribute("aria-hidden", "true");
   if (kind === "park") tile.append(icon("factory", 22));
+  else if (kind === "site" && !text && companyLogo(title)) return logoImage(companyLogo(title)!.src, "size-11 flex-none rounded-xl shadow-[0_6px_14px_rgb(16_32_24/0.22)]");
   else tile.textContent = text ?? monogram(title);
   return tile;
+}
+
+/** Logo of a demo company (company-logos.ts) as a decorative picture; the name stands next to it as text. */
+function logoImage(src: string, className: string): HTMLImageElement {
+  const img = el("img", className);
+  img.src = `${DEMO.basePath}${src}`;
+  img.alt = "";
+  img.setAttribute("aria-hidden", "true");
+  return img;
 }
 
 /** Small tag (Demo, Simulated): outlined, ink on glass. */
@@ -160,7 +171,8 @@ export function popupContent(spec: PopupSpec, navigate: (href: string) => void):
       const list = el("ul", "grid gap-2");
       for (const item of spec.list.items) {
         const row = el("li", "flex items-start gap-2.5");
-        const logo = el("span", "grid size-8 flex-none place-items-center rounded-lg border border-ink/15 bg-surface/80 text-[12px] leading-none font-bold tracking-wide", monogram(item.name));
+        const known = companyLogo(item.name);
+        const logo = known ? logoImage(known.src, "size-8 flex-none rounded-lg") : el("span", "grid size-8 flex-none place-items-center rounded-lg border border-ink/15 bg-surface/80 text-[12px] leading-none font-bold tracking-wide", monogram(item.name));
         logo.setAttribute("aria-hidden", "true");
         const text = el("div", "grid min-w-0 flex-1 gap-0.5");
         text.append(el("p", "text-[14px] leading-snug font-semibold break-words", item.name));

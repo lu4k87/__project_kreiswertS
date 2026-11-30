@@ -11,6 +11,8 @@ import { Field, Select, TextInput } from "@/components/ui/form";
 import type { ReactNode } from "react";
 import { BuildingIcon, DiscIcon, FactoryIcon, LayersIcon, MapPinIcon, PackageIcon, RecycleIcon, ScissorsIcon, SearchIcon, SortIcon, TruckIcon } from "@/components/ui/icons";
 import { INDUSTRY_PHOTOS, StockPhoto } from "@/components/ui/material-photo";
+import { CompanyLockup } from "@/components/ui/company-logo";
+import { companyLogo } from "@/lib/company-logos";
 import { ROUTES, sitePath } from "@/components/layout/links";
 import { platformPage } from "../gate";
 
@@ -100,6 +102,10 @@ export default async function CompaniesPage({ searchParams }: Props) {
                     <span className="absolute right-2 bottom-2 rounded-md bg-surface/90 px-2 py-0.5 text-[13px] text-ink">{c.examplePicture}</span>
                   </div>
                 )}
+                {(() => {
+                  const logo = companyLogo(site.companyName);
+                  return logo && <CompanyLockup logo={logo} />;
+                })()}
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <h3 className="min-w-0 text-lg leading-snug font-semibold text-balance break-words">
                     <Link href={sitePath(site.id)} className="rounded hover:underline">
