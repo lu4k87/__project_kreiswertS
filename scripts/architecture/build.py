@@ -751,6 +751,7 @@ tr.grp td{background:var(--zone);font-weight:700;font-size:15px}
 table.api{min-width:1100px}
 table.api td{font-size:14px}
 table.api td.m{white-space:nowrap}table.api td:nth-child(2){min-width:130px}
+table.api td{vertical-align:middle}table.api td:nth-child(4){min-width:280px}
 td.in{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px}
 .ast{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;padding:1px 8px;border-radius:4px;font-size:13.5px;font-weight:600;border:1px solid transparent}
 .ast i,.stlegend li i{font-style:normal}
@@ -1131,7 +1132,7 @@ API_GROUPS = [
         ("GET", "/api/sites · /api/sites/[id]", "c-dal", "verified site · administrator", "q?, industry?, capability?, parkId?",
          "directory and profile – park and city, never the street; contact only if the site shows it", "live"),
         ("GET", "/api/map", "c-dal", "verified site · administrator", "same query as /api/offers",
-         "parks, sites (position rounded to ~100 m) and the offers of that search", "live"),
+         "parks, sites (position rounded to ~100 m) and the offers of that search", "live"),
         ("GET · POST", "/api/my/saved-searches", "c-dal", "own site · saving: verified site", "name, query (query string of /offers)",
          "the site’s saved searches · <code>{ id }</code> · 422 <code>TOO_MANY</code> above 20 per site", "live"),
         ("DELETE", "/api/my/saved-searches/[id]", "c-dal", "own site", "–", "<code>{ id }</code> – its notices go with it · 404 for another site’s search", "live"),

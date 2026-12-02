@@ -633,7 +633,7 @@
 "· 409 own or unavailable offer · 429 above 5 per offer or 30 per day": "· 409 eigenes oder nicht verfügbares Angebot · 429 über 5 je Angebot oder 30 je Tag",
 "directory and profile – park and city, never the street; contact only if the site shows it": "Verzeichnis und Profil – Gewerbegebiet und Ort, nie die Straße; Kontakt nur, wenn der Standort ihn zeigt",
 "same query as /api/offers": "gleiche Abfrage wie /api/offers",
-"parks, sites (position rounded to ~100 m) and the offers of that search": "Gewerbegebiete, Standorte (Position auf ~100 m gerundet) und die Angebote dieser Suche",
+"parks, sites (position rounded to ~100 m) and the offers of that search": "Gewerbegebiete, Standorte (Position auf ~100 m gerundet) und die Angebote dieser Suche",
 "categories, types, forms, units, attribute definitions, parks": "Kategorien, Typen, Formen, Einheiten, Attribut-Definitionen, Gewerbegebiete",
 "Public and administration": "Öffentlich und Administration",
 "none – parameters are ignored": "keine – Parameter werden ignoriert",
