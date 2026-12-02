@@ -11,7 +11,7 @@ import type { OfferCard as OfferCardData } from "@/server/dal/offer-view";
 import { Badge } from "@/components/ui/elements";
 import { ArrowRightIcon, BuildingIcon, CalendarIcon, MapPinIcon, RefreshIcon, TruckIcon } from "@/components/ui/icons";
 import { offerPath, sitePath } from "@/components/layout/links";
-import { MaterialPhoto } from "@/components/ui/material-photo";
+import { OfferPhoto } from "@/components/ui/material-photo";
 import type { Formatters } from "./format";
 
 type Props = {
@@ -105,7 +105,8 @@ export function OfferCard({
         row ? "lg:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)] lg:items-start lg:gap-x-7" : ""
       }`}
     >
-      <MaterialPhoto
+      <OfferPhoto
+        photoUrl={offer.photoUrl}
         form={offer.form?.key}
         category={offer.category?.key}
         sizes={interactivePreview ? "(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" : "120px"}

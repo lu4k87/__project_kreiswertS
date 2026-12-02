@@ -78,6 +78,8 @@ export type OfferRecord = {
   publishedAt: Date | null;
   closedAt: Date | null;
   updatedAt: Date;
+  /** Last change of the offer's own photo; null = none, the example picture is shown. */
+  photoUpdatedAt: Date | null;
   site: OfferSiteRecord;
   deliveryOptions: DeliveryOption[];
   attributes: AttributeValues;
@@ -114,6 +116,8 @@ export type OfferCard = {
   distanceKm: number | null;
   /** false = the supplying site has no coordinates: stays in the list, missing on the map. */
   hasLocation: boolean;
+  /** Own photo of the batch (same access as the offer); null = show the example picture of the material. */
+  photoUrl: string | null;
 };
 
 export type SupplierView = {
@@ -160,6 +164,11 @@ export type OfferDetail = OfferCard & {
 /** What a non-owner gets for a closed or expired listing: that it existed and is unavailable, nothing else. */
 export type UnavailableOffer = { unavailable: true; id: number; ref: string; title: string; status: OfferDisplayStatus };
 
+/** Address of an offer's own photo; the change time in the query lets the browser cache it until it changes. */
+export function offerPhotoUrl(offerId: number, photoUpdatedAt: Date | null): string | null {
+  return photoUpdatedAt ? `/api/offers/${offerId}/photo?v=${photoUpdatedAt.getTime()}` : null;
+}
+
 export function offerCard(record: OfferRecord, from: Coordinates | null, now: Date = new Date()): OfferCard {
   const location = coordinatesOf(record.site);
   return {
@@ -195,6 +204,7 @@ export function offerCard(record: OfferRecord, from: Coordinates | null, now: Da
     },
     distanceKm: distanceKm(from, location),
     hasLocation: location !== null,
+    photoUrl: offerPhotoUrl(record.id, record.photoUpdatedAt),
   };
 }
 

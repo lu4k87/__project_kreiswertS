@@ -94,6 +94,18 @@ export const offerInput = z.object({
 
 export type OfferInput = z.infer<typeof offerInput>;
 
+/** Upper limit of a photo as base64 text (~1.1 MB JPEG); the browser sends at most 1280 px on the long side. */
+export const MAX_PHOTO_CHARS = 1_500_000;
+
+/** PUT /api/my/offers/[id]/photo: a JPEG as data URL, or null to go back to the example picture. */
+export const offerPhoto = z.object({
+  photo: z
+    .string()
+    .max(MAX_PHOTO_CHARS)
+    .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/)
+    .nullable(),
+});
+
 /** PUT: the revision the browser loaded – an outdated one is answered with HTTP 409 (stale edit). */
 export const offerUpdate = offerInput.extend({ expectedRevision: z.number().int().min(1) });
 export type OfferUpdate = z.infer<typeof offerUpdate>;

@@ -41,6 +41,7 @@ import { editOfferPath, previewOfferPath } from "@/components/layout/links";
 import { makeFormatters } from "./format";
 import { attributesOf, checkForm, emptyAttribute, fromInput, type AttributeState, type FormState } from "./offer-form-state";
 import { OfferLivePreview } from "./offer-live-preview";
+import { photoFromFile } from "./photo-file";
 
 const SECTIONS = ["material", "quantity", "specs", "origin", "pricing", "delivery", "evidence"] as const;
 type SectionKey = (typeof SECTIONS)[number];
@@ -63,6 +64,8 @@ type Props = {
   revision?: number;
   status?: OfferDisplayStatus;
   initial: OfferInput;
+  /** Stored own photo of the offer (edit); none → the example picture. */
+  photoUrl?: string | null;
   catalogue: Catalogue;
   site: { name: string; parkName: string | null; city: string };
   t: PlatformMessages;
@@ -71,7 +74,7 @@ type Props = {
   today: string;
 };
 
-export function OfferForm({ mode, offerId, revision: initialRevision, status = "draft", initial, catalogue, site, t, locale, today }: Props) {
+export function OfferForm({ mode, offerId, revision: initialRevision, status = "draft", initial, photoUrl = null, catalogue, site, t, locale, today }: Props) {
   const router = useRouter();
   const f = t.offerForm;
   const formRef = useRef<HTMLFormElement>(null);
@@ -81,6 +84,23 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [busy, setBusy] = useState<"draft" | "preview" | null>(null);
   const [dirty, setDirty] = useState(false);
+  // Own photo: `shown` is what the preview displays; `pending` is sent after saving (string = new, null = remove).
+  const [photo, setPhoto] = useState<{ shown: string | null; pending?: string | null }>({ shown: photoUrl });
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  async function choosePhoto(file: File) {
+    const dataUrl = await photoFromFile(file);
+    if (!dataUrl) return setPhotoError(f.photoUnreadable);
+    setPhotoError(null);
+    setPhoto({ shown: dataUrl, pending: dataUrl });
+    setDirty(true);
+  }
+
+  function removePhoto() {
+    setPhotoError(null);
+    setPhoto({ shown: null, pending: null });
+    setDirty(true);
+  }
   const [open, setOpen] = useState<Record<SectionKey, boolean>>({ material: true, quantity: true, specs: true, origin: mode === "edit", pricing: mode === "edit", delivery: mode === "edit", evidence: mode === "edit" });
   const [focusErrors, setFocusErrors] = useState(0);
   /** The section the user is in: the one chosen in the list of sections or holding the focus. */
@@ -226,13 +246,23 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
       mode === "create" || offerId === undefined
         ? await apiRequest<{ id: number; revision: number }>("POST", "/api/my/offers", checked.body)
         : await apiRequest<{ id: number; revision: number }>("PUT", `/api/my/offers/${offerId}`, { ...checked.body, expectedRevision: revision });
-    setBusy(null);
     if (!result.ok) {
+      setBusy(null);
       if (result.error.fields.length > 0) return showProblems(result.error.fields);
       return setMessage({ tone: "error", text: apiErrorText(result.error, t.errors) });
     }
-    setDirty(false);
     setRevision(result.data.revision);
+    // the photo goes separately once the offer exists – it never lands in the revision history
+    if (photo.pending !== undefined) {
+      const sent = await apiRequest<{ photoUrl: string | null }>("PUT", `/api/my/offers/${result.data.id}/photo`, { photo: photo.pending });
+      if (sent.ok) setPhoto({ shown: sent.data.photoUrl });
+      else if (mode === "edit") {
+        setBusy(null);
+        return setMessage({ tone: "error", text: f.photoFailed });
+      }
+    }
+    setBusy(null);
+    setDirty(false);
     if (target === "preview") return router.push(previewOfferPath(result.data.id));
     if (mode === "create") return router.replace(`${editOfferPath(result.data.id)}?saved=1`);
     setMessage({ tone: "success", text: f.saved });
@@ -579,7 +609,18 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
         </div>
       </form>
 
-      <OfferLivePreview state={state} catalogue={catalogue} site={site} t={t} locale={locale} format={format} />
+      <OfferLivePreview
+        state={state}
+        catalogue={catalogue}
+        site={site}
+        t={t}
+        locale={locale}
+        format={format}
+        photo={photo.shown}
+        photoError={photoError}
+        onPhotoFile={(file) => void choosePhoto(file)}
+        onPhotoRemove={removePhoto}
+      />
     </div>
   );
 }

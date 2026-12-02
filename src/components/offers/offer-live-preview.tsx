@@ -1,15 +1,18 @@
 "use client";
 // Live preview next to the offer form (wireframe "accordion + live preview"): shows while typing how the offer
 // will read – title, place, quantity, technical specifications, material, price and delivery. The full preview
-// with the publish check is a separate step (/my-offers/[id]/preview).
+// with the publish check is a separate step (/my-offers/[id]/preview). Top right: upload a real photo of the batch
+// (prototype); without one the example picture of the material stays.
+import { useRef } from "react";
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { formatAttributeValue, isUnknown, type AttributeValue } from "@/server/domain/attributes";
 import { nameOf, type Catalogue } from "@/server/domain/catalogue";
 import { DELIVERY_TERMS, type Comparator } from "@/server/domain/listing";
 import { Facts } from "@/components/ui/elements";
-import { InfoIcon, MapPinIcon } from "@/components/ui/icons";
-import { MaterialPhoto } from "@/components/ui/material-photo";
+import { buttonQuiet } from "@/components/ui/elements";
+import { ImageIcon, InfoIcon, MapPinIcon, TrashIcon } from "@/components/ui/icons";
+import { OfferPhoto } from "@/components/ui/material-photo";
 import type { Formatters } from "./format";
 import { attributesOf, emptyAttribute, parseDecimal, type FormState } from "./offer-form-state";
 
@@ -20,6 +23,11 @@ type Props = {
   t: PlatformMessages;
   locale: Locale;
   format: Formatters;
+  /** Own photo to show (stored URL or the freshly chosen data URL); null = example picture. */
+  photo: string | null;
+  photoError: string | null;
+  onPhotoFile: (file: File) => void;
+  onPhotoRemove: () => void;
 };
 
 /** A number for display only: text that is not a number shows as unknown here, the form marks the field on saving. */
@@ -28,8 +36,9 @@ const shown = (value: string) => {
   return parsed == null || Number.isNaN(parsed) ? null : parsed;
 };
 
-export function OfferLivePreview({ state, catalogue, site, t, locale, format }: Props) {
+export function OfferLivePreview({ state, catalogue, site, t, locale, format, photo, photoError, onPhotoFile, onPhotoRemove }: Props) {
   const f = t.offerForm;
+  const fileInput = useRef<HTMLInputElement>(null);
   const category = catalogue.categories.find((candidate) => String(candidate.id) === state.categoryId);
   const type = catalogue.types.find((candidate) => String(candidate.id) === state.typeId);
   const form = catalogue.forms.find((candidate) => String(candidate.id) === state.formId);
@@ -61,7 +70,37 @@ export function OfferLivePreview({ state, catalogue, site, t, locale, format }: 
       <h2 id="live-preview" className="text-[1.375rem] leading-tight font-semibold tracking-[-0.01em]">
         {f.previewTitle}
       </h2>
-      <MaterialPhoto form={form?.key} category={category?.key} sizes="320px" className="h-28 w-full" />
+      {/* picture with the photo controls in its top right corner */}
+      <div className="relative">
+        <OfferPhoto photoUrl={photo} form={form?.key} category={category?.key} sizes="320px" className="h-32 w-full" />
+        <div className="absolute top-2 right-2 flex gap-2">
+          <button type="button" onClick={() => fileInput.current?.click()} className={`${buttonQuiet} bg-surface/95 shadow-sm hover:bg-surface`} aria-describedby="live-preview-photo-hint">
+            <ImageIcon size={16} />
+            {photo ? f.replacePhoto : f.uploadPhoto}
+          </button>
+          {photo && (
+            <button type="button" onClick={onPhotoRemove} aria-label={f.removePhoto} title={f.removePhoto} className="grid size-9 place-items-center rounded-lg bg-surface/95 text-ink shadow-sm hover:bg-surface">
+              <TrashIcon size={16} />
+            </button>
+          )}
+        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = ""; // the same file again after "remove" still fires onChange
+            if (file) onPhotoFile(file);
+          }}
+        />
+      </div>
+      <p id="live-preview-photo-hint" className={`text-[13px] leading-normal ${photoError ? "font-semibold text-danger" : ""}`} role={photoError ? "alert" : undefined}>
+        {photoError ?? f.photoHint}
+      </p>
       {heading ? (
         <>
           <div>

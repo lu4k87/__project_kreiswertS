@@ -119,9 +119,11 @@ Same address as the app, JSON in and out, the session cookie is sent automatical
 | `GET · POST /api/my/offers` | own site | Own offers in every status · save a new draft |
 | `GET · PUT · DELETE /api/my/offers/[id]` | owner | Edit form data · change (with `expectedRevision`) · delete a draft |
 | `POST /api/my/offers/[id]/publish` · `/renew` · `/close` | owner (publish, renew: verified site) | Lifecycle of an offer |
+| `PUT /api/my/offers/[id]/photo` (`{ photo: "data:image/jpeg;base64,…" \| null }`) | owner (same rules as editing) | Own photo of the batch (prototype): JPEG ≤ 1.5 MB as text, re-encoded in the browser · `null` removes it |
 | `GET /api/my/enquiries` · `POST /api/my/enquiries/[id]/response` | own site | Received and sent enquiries · answer once |
 | `GET /api/offers?scope=park\|radius&radiusKm=&typeId=&formId=&origin=&frequency=&delivery=&minQuantityKg=&sort=` | verified site · administrator | Search in the own park or a radius with the same filters, with straight-line distance · `sort=deadline` earliest collection deadline first, each card with `urgent` (deadline within 7 days) |
 | `GET /api/offers/[id]` · `POST /api/offers/[id]/enquiries` | verified site (detail: also the owner) | One offer · contact the supplier |
+| `GET /api/offers/[id]/photo` | whoever may open the offer | Own photo as `image/jpeg` (404 without one); cards carry `photoUrl` (null → example picture) |
 | `GET · POST /api/my/saved-searches` · `DELETE /api/my/saved-searches/[id]` | own site (saving: verified site) | Saved searches of the site: `{ name, query }` with the query string of `/offers` · at most 20 (422 `TOO_MANY`) · deleting removes its notices |
 | `GET /api/my/notifications` · `POST /api/my/notifications/read` (`{ ids? }`) | own site | Notices of new matching offers (`{ unread, items }`, newest 50) · mark the given or all as read |
 | `GET /api/sites` · `GET /api/sites/[id]` | verified site · administrator | Company directory · site profile with its active offers |

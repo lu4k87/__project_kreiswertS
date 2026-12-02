@@ -425,6 +425,18 @@ export const offerAttributeValues = pgTable(
 );
 
 /** History (X-04): one snapshot per saved state of an offer, with the actor and the status at that time. */
+/**
+ * Own photo of an offer (prototype): one JPEG per offer, re-encoded in the browser (smaller, without EXIF/GPS) and
+ * stored as base64. A table of its own so lists never load the picture data; no photo → the example render.
+ */
+export const offerPhotos = pgTable("offer_photos", {
+  offerId: ref("offer_id")
+    .primaryKey()
+    .references(() => offers.id, { onDelete: "cascade" }),
+  jpegBase64: text("jpeg_base64").notNull(),
+  updatedAt: updatedAt(),
+});
+
 export const offerRevisions = pgTable(
   "offer_revisions",
   {

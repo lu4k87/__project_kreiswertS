@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enquiryInput, offerInput, offerSearchQuery, offerUpdate } from "./offers";
+import { MAX_PHOTO_CHARS, enquiryInput, offerInput, offerPhoto, offerSearchQuery, offerUpdate } from "./offers";
 
 describe("offerSearchQuery (L1-013, L1-014)", () => {
   it("defaults to the local search with the standard radius and limit", () => {
@@ -107,5 +107,19 @@ describe("enquiryInput (L1-017)", () => {
     expect(enquiryInput.safeParse({ topic: "sample", message: "hi" }).success).toBe(false);
     expect(enquiryInput.safeParse({ topic: "chat", message: "Is Friday pickup possible?" }).success).toBe(false);
     expect(enquiryInput.safeParse({ topic: "sample", message: "x".repeat(2001) }).success).toBe(false);
+  });
+});
+
+describe("offerPhoto (own photo of an offer)", () => {
+  it("accepts a JPEG data URL and null (back to the example picture)", () => {
+    expect(offerPhoto.safeParse({ photo: "data:image/jpeg;base64,/9j/4AAQ" }).success).toBe(true);
+    expect(offerPhoto.safeParse({ photo: null }).success).toBe(true);
+  });
+
+  it("refuses other types (SVG can carry script), foreign URLs and oversized pictures", () => {
+    expect(offerPhoto.safeParse({ photo: "data:image/svg+xml;base64,PHN2Zz4=" }).success).toBe(false);
+    expect(offerPhoto.safeParse({ photo: "https://example.com/a.jpg" }).success).toBe(false);
+    expect(offerPhoto.safeParse({ photo: "data:image/jpeg;base64,abc\"><script>" }).success).toBe(false);
+    expect(offerPhoto.safeParse({ photo: `data:image/jpeg;base64,${"A".repeat(MAX_PHOTO_CHARS)}` }).success).toBe(false);
   });
 });

@@ -51,6 +51,7 @@ export default async function EditOfferPage({ params, searchParams }: Props) {
         revision={offer.revision}
         status={offer.status}
         initial={offer.input}
+        photoUrl={offer.photoUrl}
         catalogue={catalogue}
         site={{ name: site.name, parkName: site.park?.name ?? null, city: site.city }}
         t={p}

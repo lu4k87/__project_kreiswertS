@@ -1,6 +1,7 @@
 // Example pictures per material form, material category, legal status, side of an exchange and kind of company.
 // Decision of 2026-11-28: own 3D renders (Blender, scripts/images/render.py) instead of stock photos, so no licence
-// conditions apply; still no upload (F4). Every picture is an example of the form, never a picture of the batch.
+// conditions apply. Every picture here is an example of the form, never a picture of the batch – an offer's own
+// photo (uploaded in the offer form, prototype) replaces it through OfferPhoto.
 // `alt=""` because the text next to the picture names the form.
 import Image from "next/image";
 import type { ReactNode } from "react";
@@ -72,6 +73,16 @@ export function MaterialPhoto({ form, category, sizes, className = "" }: { form:
       <PackageIcon size={28} />
     </span>
   );
+}
+
+/**
+ * Picture of an offer: its own photo when the offerer uploaded one, otherwise the example picture of the material.
+ * A plain <img>: the photo route answers per login, the image optimiser would fetch it without the session.
+ */
+export function OfferPhoto({ photoUrl, form, category, sizes, className = "" }: { photoUrl: string | null | undefined; form: string | null | undefined; category?: string | null; sizes: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (photoUrl) return <img src={photoUrl} alt="" loading="lazy" decoding="async" className={`block rounded-xl bg-map object-cover ${className}`} />;
+  return <MaterialPhoto form={form} category={category} sizes={sizes} className={className} />;
 }
 
 /** Several form pictures side by side in one frame (a request accepting more than one form); `children` overlays

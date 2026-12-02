@@ -29,6 +29,7 @@ import {
   sites,
   units,
   attributeDefinitions,
+  offerPhotos,
 } from "../db/schema";
 import { isUnknown, type AttributeValues } from "../domain/attributes";
 import { calendarDay } from "../domain/dates";
@@ -45,6 +46,7 @@ import { getCatalogue } from "./catalogue";
 import {
   offerCard,
   offerDetail,
+  offerPhotoUrl,
   unavailableOffer,
   type OfferCard,
   type OfferDetail,
@@ -86,6 +88,8 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
       },
       companyName: companies.name,
       parkName: industrialParks.name,
+      // only the change time: the picture data stays in the table until /api/offers/[id]/photo asks for it
+      photoUpdatedAt: offerPhotos.updatedAt,
     })
     .from(offers)
     .innerJoin(sites, eq(offers.siteId, sites.id))
@@ -94,6 +98,7 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
     .leftJoin(materialCategories, eq(offers.categoryId, materialCategories.id))
     .leftJoin(materialTypes, eq(offers.typeId, materialTypes.id))
     .leftJoin(materialForms, eq(offers.formId, materialForms.id))
+    .leftJoin(offerPhotos, eq(offerPhotos.offerId, offers.id))
     .where(where)
     .orderBy(desc(offers.publishedAt), desc(offers.id))
     .limit(limit);
@@ -116,7 +121,7 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
       .where(inArray(offerAttributeValues.offerId, ids)),
   ]);
 
-  return rows.map(({ offer, category, type, form, site, companyName, parkName }) => {
+  return rows.map(({ offer, category, type, form, site, companyName, parkName, photoUpdatedAt }) => {
     const attributes: AttributeValues = {};
     for (const value of values) {
       if (value.offerId !== offer.id) continue;
@@ -140,6 +145,7 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
         // fixed ICC order (EXW … CIF), custom last – the same everywhere
         .sort((a, b) => DELIVERY_TERMS.indexOf(a.term) - DELIVERY_TERMS.indexOf(b.term)),
       attributes,
+      photoUpdatedAt,
     };
   });
 }
@@ -311,7 +317,7 @@ export async function listMyOffers(viewer: Viewer): Promise<MyOffer[]> {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export type EditableOffer = { id: number; status: OfferDisplayStatus; revision: number; input: OfferInput };
+export type EditableOffer = { id: number; status: OfferDisplayStatus; revision: number; input: OfferInput; photoUrl: string | null };
 
 function toInput(record: OfferRecord): OfferInput {
   return {
@@ -366,6 +372,7 @@ export async function getMyOffer(viewer: Viewer, offerId: number): Promise<Edita
     status: effectiveOfferStatus(record.status, record.expiresAt),
     revision: record.revision,
     input: toInput(record),
+    photoUrl: offerPhotoUrl(record.id, record.photoUpdatedAt),
   };
 }
 
@@ -603,6 +610,40 @@ export async function deleteDraft(viewer: Viewer, offerId: number): Promise<{ id
   if (row) return row;
   await loadOwn(db, site.id, offerId); // NOT_FOUND for a foreign or missing offer
   throw new AccessError("CONFLICT", { reason: "NOT_A_DRAFT" });
+}
+
+// ── Own photo of an offer (prototype) ───────────────────────────────────────────────────────────────────
+
+/** JPEG starts with FF D8 FF – checked on the decoded bytes, the data URL prefix alone proves nothing. */
+const isJpeg = (base64: string) => atob(base64.slice(0, 8)).startsWith("\xff\xd8\xff");
+
+/** Set (data URL) or remove (null) the photo of an own offer. Same rules as editing: not closed, site not declined. */
+export async function setOfferPhoto(viewer: Viewer, offerId: number, photo: string | null): Promise<{ id: number; photoUrl: string | null }> {
+  const { site } = requireEditingSite(viewer);
+  const current = await loadOwn(db, site.id, offerId);
+  if (current.status === "closed") throw new AccessError("CONFLICT", { reason: "CLOSED" });
+  if (site.status !== "verified" && current.status !== "draft") throw new AccessError("NOT_VERIFIED");
+  if (photo === null) {
+    await db.delete(offerPhotos).where(eq(offerPhotos.offerId, offerId));
+    return { id: offerId, photoUrl: null };
+  }
+  const jpegBase64 = photo.slice(photo.indexOf(",") + 1);
+  if (!isJpeg(jpegBase64)) throw new RuleError([{ field: "photo", code: "INVALID" }]);
+  const [row] = await db
+    .insert(offerPhotos)
+    .values({ offerId, jpegBase64 })
+    .onConflictDoUpdate({ target: offerPhotos.offerId, set: { jpegBase64, updatedAt: new Date() } })
+    .returning({ updatedAt: offerPhotos.updatedAt });
+  return { id: offerId, photoUrl: offerPhotoUrl(offerId, row.updatedAt) };
+}
+
+/** Bytes of an offer's photo for whoever may open the offer itself (getOffer decides); none → NOT_FOUND. */
+export async function getOfferPhoto(viewer: Viewer, offerId: number): Promise<Uint8Array> {
+  const offer = await getOffer(viewer, offerId);
+  if ("unavailable" in offer) throw new AccessError("NOT_FOUND");
+  const [row] = await db.select({ jpegBase64: offerPhotos.jpegBase64 }).from(offerPhotos).where(eq(offerPhotos.offerId, offerId));
+  if (!row) throw new AccessError("NOT_FOUND");
+  return Uint8Array.from(atob(row.jpegBase64), (char) => char.charCodeAt(0));
 }
 
 // ── For other Data Access Layer modules (matching, src/server/dal/matches.ts) ───────────────────────────
