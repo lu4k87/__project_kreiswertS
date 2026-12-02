@@ -5,7 +5,7 @@ import "server-only";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { AccessError, RuleError, requireCurrentRevision, requireSite, requireVerifiedSite, type Viewer } from "../access";
 import { db } from "../db/client";
-import { exchangeEvents, exchanges, negotiations, offers, proposalRevisions } from "../db/schema";
+import { exchanges, history, negotiations, offers, proposalRevisions } from "../db/schema";
 import { calendarDay } from "../domain/dates";
 import { listingRef } from "../domain/listing";
 import {
@@ -131,7 +131,12 @@ export async function getExchange(viewer: Viewer, exchangeId: number): Promise<E
   if (!row) throw new AccessError("NOT_FOUND");
   const [[card], events, units] = await Promise.all([
     cards(site.id, [row]),
-    db.select().from(exchangeEvents).where(eq(exchangeEvents.exchangeId, exchangeId)).orderBy(desc(exchangeEvents.revision)).limit(MAX_EVENTS),
+    db
+      .select()
+      .from(history)
+      .where(and(eq(history.entity, "exchange"), eq(history.entityId, exchangeId)))
+      .orderBy(desc(history.revision))
+      .limit(MAX_EVENTS),
     permittedUnits(db, row.categoryId),
   ]);
   const { exchange } = row;
@@ -146,7 +151,7 @@ export async function getExchange(viewer: Viewer, exchangeId: number): Promise<E
     completedAt: exchange.completedAt?.toISOString() ?? null,
     cancelledAt: exchange.cancelledAt?.toISOString() ?? null,
     events: events
-      .map((event) => ({ revision: event.revision, by: event.siteId === site.id ? ("you" as const) : ("other" as const), action: event.action, status: event.status, createdAt: event.createdAt.toISOString() })),
+      .map((event) => ({ revision: event.revision ?? 0, by: event.siteId === site.id ? ("you" as const) : ("other" as const), action: event.action, status: event.status, createdAt: event.createdAt.toISOString() })),
     actions: site.status === "verified" ? exchangeActions(card.status, card.role === "requester") : [],
     permittedUnits: units,
   };
@@ -166,7 +171,7 @@ function snapshot(exchange: ExchangeRow): Record<string, unknown> {
 }
 
 async function writeEvent(tx: Tx, exchange: ExchangeRow, siteId: number, userId: string, action: string) {
-  await tx.insert(exchangeEvents).values({ exchangeId: exchange.id, revision: exchange.revision, siteId, actorUserId: userId, action, status: exchange.status, snapshot: snapshot(exchange) });
+  await tx.insert(history).values({ entity: "exchange", entityId: exchange.id, revision: exchange.revision, siteId, actorUserId: userId, action, status: exchange.status, snapshot: snapshot(exchange) });
 }
 
 function requireFuture(date: string, field: string) {

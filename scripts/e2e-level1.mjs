@@ -368,7 +368,7 @@ async function main() {
   const allTerms = ["exw", "fca", "cpt", "cip", "dap", "dpu", "ddp", "fas", "fob", "cfr", "cif"];
   const everyTerm = (await b.post("/api/my/offers", { ...regrind, deliveryOptions: [...allTerms].reverse().map((term) => ({ term, namedPlace: `Ort ${term.toUpperCase()}` })), deliveryPricing: "quotation" })).json;
   const storedTerms = (await b.get(`/api/my/offers/${everyTerm.id}`)).json.input?.deliveryOptions ?? [];
-  const versions = (await db.query("select distinct incoterms_version as v from offer_delivery_options where offer_id = $1", [everyTerm.id])).rows.map((row) => row.v);
+  const versions = (await db.query("select distinct d->>'incotermsVersion' as v from offers, jsonb_array_elements(delivery_options) as d where offers.id = $1", [everyTerm.id])).rows.map((row) => row.v);
   check("all eleven Incoterms 2020 rules are stored in ICC order, each with its version", storedTerms.map((option) => option.term).join() === allTerms.join() && storedTerms.every((option) => option.namedPlace === `Ort ${option.term.toUpperCase()}`) && versions.join() === "2020", JSON.stringify([storedTerms.map((option) => option.term), versions]));
   check("… an unknown rule is refused, and the draft goes again", (await b.post("/api/my/offers", { ...regrind, deliveryOptions: [{ term: "dat", namedPlace: "Ort" }] })).status === 400 && (await b.delete(`/api/my/offers/${everyTerm.id}`)).status === 200);
   const off = await admin.post(`/api/admin/categories/${plastics.id}`, { enabled: false });
@@ -466,11 +466,40 @@ async function main() {
     check("its detail shows unavailable to others, expired to the owner", (await a.get(`/api/offers/${offerB}`)).json.status === "expired" && (await b.get("/api/my/offers")).json.offers.find((offer) => offer.id === offerB).status === "expired");
     check("an expired listing takes no enquiry", (await a.post(`/api/offers/${offerB}/enquiries`, { topic: "other", message: "Ist das Mahlgut noch verfügbar?" })).status === 409);
     check("renewing validates again and makes it discoverable", (await b.post(`/api/my/offers/${offerB}/renew`, {})).status === 200 && (await a.get("/api/offers?scope=radius&radiusKm=100")).json.offers.some((offer) => offer.id === offerB));
-    const counts = (await db.query("select (select count(*)::int from enquiries where offer_id = any($2)) as enquiries, (select count(*)::int from offer_revisions where offer_id = $1) as revisions", [offerB, [offerA, offerB]])).rows[0];
+    const counts = (await db.query("select (select count(*)::int from enquiries where offer_id = any($2)) as enquiries, (select count(*)::int from history where entity = 'offer' and entity_id = $1) as revisions", [offerB, [offerA, offerB]])).rows[0];
     check("history: every saved state of the offer is retrievable (X-04)", counts.revisions === 4, `revisions ${counts.revisions}`);
     check("the scenarios left exactly their two enquiries – contacting created nothing else", counts.enquiries === 2, `enquiries ${counts.enquiries}`);
     const cases = (await db.query("select count(*)::int as n from demo_cases")).rows[0].n;
     check("the five cases A–E are still there, untouched by search, enquiry and close (NT-L1-021)", cases === 5);
+  }
+
+  section("Own photo of an offer (prototype, security review 2026-12-02)");
+  {
+    const jpeg = readFileSync("public/images/renders/granulate.jpg");
+    const dataUrl = (bytes) => `data:image/jpeg;base64,${Buffer.from(bytes).toString("base64")}`;
+    const own = (await a.get("/api/my/offers")).json.offers.find((offer) => offer.status !== "closed");
+    const stored = await a.put(`/api/my/offers/${own.id}/photo`, { photo: dataUrl(jpeg) });
+    check("the owner attaches a JPEG photo", stored.status === 200 && typeof stored.json?.photoUrl === "string", `${stored.status}`);
+    // a header alone once passed and was stored; the photo route then answered 500 (atob on broken base64)
+    check("broken base64 behind a JPEG header is refused", (await a.put(`/api/my/offers/${own.id}/photo`, { photo: "data:image/jpeg;base64,/9j/AAAAA" })).status === 422);
+    check("a JPEG header without the end of a JPEG is refused", (await a.put(`/api/my/offers/${own.id}/photo`, { photo: dataUrl(jpeg.subarray(0, 300)) })).status === 422);
+    const cookie = [...a.cookies].map(([key, value]) => `${key}=${value}`).join("; ");
+    const first = await fetch(BASE + stored.json.photoUrl, { headers: { cookie } });
+    const etag = first.headers.get("etag");
+    check("the photo is checked on every load (no-cache + ETag), never kept past logout", first.status === 200 && /no-cache/.test(first.headers.get("cache-control") ?? "") && Boolean(etag));
+    check("an unchanged photo answers 304 after the access check", (await fetch(BASE + stored.json.photoUrl, { headers: { cookie, "if-none-match": etag } })).status === 304);
+    check("a guest gets no photo even with the ETag", (await fetch(BASE + stored.json.photoUrl, { headers: { "if-none-match": etag } })).status !== 304);
+    check("the owner removes the photo again", (await a.put(`/api/my/offers/${own.id}/photo`, { photo: null })).status === 200);
+    // unbounded drafts × photos could fill the database: drafts per site are limited like requests
+    const created = [];
+    let refused = null;
+    for (let i = 0; i < 60 && refused === null; i += 1) {
+      const draft = await a.post("/api/my/offers", { title: `Draft limit ${i}` });
+      if (draft.status === 200) created.push(draft.json.id);
+      else refused = draft.status;
+    }
+    check("drafts per site are limited (429 at the limit)", refused === 429, `refused ${refused} after ${created.length}`);
+    for (const id of created) await a.delete(`/api/my/offers/${id}`);
   }
 
   console.log(`\n${passed} passed, ${failures.length} failed`);

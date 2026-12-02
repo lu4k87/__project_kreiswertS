@@ -22,6 +22,10 @@ export async function photoFromFile(file: File): Promise<string | null> {
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-  return dataUrl.length <= MAX_PHOTO_CHARS ? dataUrl : null;
+  // a very detailed photo can stay too big at the first quality → step down before giving up
+  for (const quality of [0.82, 0.7, 0.55]) {
+    const dataUrl = canvas.toDataURL("image/jpeg", quality);
+    if (dataUrl.length <= MAX_PHOTO_CHARS) return dataUrl;
+  }
+  return null;
 }

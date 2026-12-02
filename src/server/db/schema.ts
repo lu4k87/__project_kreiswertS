@@ -66,6 +66,16 @@ import { LIVE_PAYMENT_STATUSES, PAYMENT_PROVIDERS, PAYMENT_STATUSES } from "../d
 import { FACTOR_BOUNDARIES, FACTOR_KINDS, FACTOR_UNITS } from "../domain/environment";
 import { OFFER_STATUSES, VERIFICATION_STATUSES } from "../domain/status";
 import { UNIT_DIMENSIONS } from "../domain/units";
+import type { AttributeValues } from "../domain/attributes";
+import type { Criteria } from "../domain/request-rules";
+
+/** Record types with a history (table `history`). */
+export const HISTORY_ENTITIES = ["site", "offer", "request", "exchange", "contract"] as const;
+export type HistoryEntity = (typeof HISTORY_ENTITIES)[number];
+
+/** Accepted delivery arrangement of an offer as stored in `offers.delivery_options`; formal terms carry a named
+ *  place and the Incoterms version, the custom arrangement a note. */
+export type StoredDeliveryOption = { term: string; namedPlace: string | null; incotermsVersion: string | null; customNote: string | null };
 
 const id = () => bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity();
 const ref = (name: string) => bigint(name, { mode: "number" });
@@ -167,21 +177,35 @@ export const sites = pgTable(
   ],
 );
 
-/** Audit trail of verification (X-04): who changed which site from which status to which, and why. */
-export const siteVerificationEvents = pgTable(
-  "site_verification_events",
+/**
+ * History of every record that keeps one (X-04, L2-004): one table instead of one per record type. `entity` names
+ * the type, `entity_id` the row, `revision` the saved state (unique per record; null for a site verification).
+ * `snapshot` keeps the input of a saved state, `from_status`/`note` a verification decision. No foreign key on
+ * `entity_id` (it points into different tables): the Data Access Layer deletes it together with a deleted draft.
+ */
+export const history = pgTable(
+  "history",
   {
     id: id(),
-    siteId: ref("site_id")
-      .notNull()
-      .references(() => sites.id, { onDelete: "cascade" }),
+    entity: varchar("entity", { length: 20 }).notNull(),
+    entityId: ref("entity_id").notNull(),
+    revision: integer("revision"),
+    /** Acting site (exchanges, contracts) or the verified site; null when there is none. */
+    siteId: ref("site_id").references(() => sites.id, { onDelete: "set null" }),
     actorUserId: text("actor_user_id").notNull(),
-    fromStatus: varchar("from_status", { length: 20 }).notNull(),
-    toStatus: varchar("to_status", { length: 20 }).notNull(),
+    /** created, updated, published, renewed, closed, planned, completed, signed, voided, verified … */
+    action: varchar("action", { length: 20 }).notNull(),
+    status: varchar("status", { length: 30 }).notNull(),
+    fromStatus: varchar("from_status", { length: 20 }),
     note: text("note"),
+    snapshot: jsonb("snapshot").$type<Record<string, unknown>>(),
     createdAt: createdAt(),
   },
-  (t) => [index("site_verification_events_site_idx").on(t.siteId)],
+  (t) => [
+    index("history_entity_idx").on(t.entity, t.entityId),
+    uniqueIndex("history_revision_key").on(t.entity, t.entityId, t.revision),
+    oneOf("history_entity_check", t.entity, HISTORY_ENTITIES),
+  ],
 );
 
 // ── Material catalogue (reference data, D04) ────────────────────────────────────────────────────────────
@@ -194,6 +218,8 @@ export const materialCategories = pgTable("material_categories", {
   /** Only enabled categories can be published; the others are shown as "later". */
   enabled: boolean("enabled").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
+  /** Units permitted for quantities and prices of this category (keys of `units`, checked by the seed). */
+  unitKeys: jsonb("unit_keys").$type<string[]>().notNull().default([]),
 });
 
 export const materialTypes = pgTable(
@@ -238,20 +264,6 @@ export const units = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (t) => [oneOf("units_dimension_check", t.dimension, UNIT_DIMENSIONS), check("units_to_base_check", sql`${t.toBase} > 0`)],
-);
-
-/** Units permitted for quantities and prices of a category. */
-export const categoryUnits = pgTable(
-  "category_units",
-  {
-    categoryId: ref("category_id")
-      .notNull()
-      .references(() => materialCategories.id),
-    unitKey: varchar("unit_key", { length: 10 })
-      .notNull()
-      .references(() => units.key),
-  },
-  (t) => [primaryKey({ columns: [t.categoryId, t.unitKey] })],
 );
 
 /** Technical attribute of a category; `forms` limits it to some forms (empty = all forms). */
@@ -329,7 +341,7 @@ export const offers = pgTable(
     currency: varchar("currency", { length: 3 }).notNull().default("EUR"),
     vatBasis: varchar("vat_basis", { length: 20 }).notNull().default("unspecified"),
     payer: varchar("payer", { length: 20 }),
-    // Logistics (L1-009); the accepted arrangements are rows in offer_delivery_options.
+    // Logistics (L1-009); the accepted arrangements are the JSON list delivery_options below.
     deliveryPricing: varchar("delivery_pricing", { length: 20 }),
     maxDeliveryDistanceKm: integer("max_delivery_distance_km"),
     packaging: varchar("packaging", { length: 20 }),
@@ -340,6 +352,10 @@ export const offers = pgTable(
     datasheetAccess: varchar("datasheet_access", { length: 20 }).notNull().default("on_enquiry"),
     photosAvailable: boolean("photos_available").notNull().default(false),
     sampleAvailable: varchar("sample_available", { length: 10 }).notNull().default("unknown"),
+    /** Accepted delivery arrangements (L1-009), one entry per term in ICC order; checked by the input schema. */
+    deliveryOptions: jsonb("delivery_options").$type<StoredDeliveryOption[]>().notNull().default([]),
+    /** Technical attribute values (L1-006) by attribute key; a missing key is unknown (never 0). */
+    attributes: jsonb("attributes").$type<AttributeValues>().notNull().default({}),
     /** Set by the server from the owning site; "synthetic" listings keep their label everywhere. */
     provenance: varchar("provenance", { length: 20 }).notNull().default("self_declared"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
@@ -383,47 +399,6 @@ export const offers = pgTable(
   ],
 );
 
-/** Accepted delivery arrangement of an offer; formal terms carry a named place and the Incoterms version. */
-export const offerDeliveryOptions = pgTable(
-  "offer_delivery_options",
-  {
-    offerId: ref("offer_id")
-      .notNull()
-      .references(() => offers.id, { onDelete: "cascade" }),
-    term: varchar("term", { length: 10 }).notNull(),
-    namedPlace: varchar("named_place", { length: 200 }),
-    incotermsVersion: varchar("incoterms_version", { length: 10 }),
-    /** Description of a custom collection or recovery arrangement (never labelled as an Incoterm). */
-    customNote: text("custom_note"),
-  },
-  (t) => [primaryKey({ columns: [t.offerId, t.term] }), oneOf("offer_delivery_options_term_check", t.term, DELIVERY_TERMS)],
-);
-
-/** Value of a technical attribute for an offer. No row = unknown (never 0). */
-export const offerAttributeValues = pgTable(
-  "offer_attribute_values",
-  {
-    offerId: ref("offer_id")
-      .notNull()
-      .references(() => offers.id, { onDelete: "cascade" }),
-    attributeId: ref("attribute_id")
-      .notNull()
-      .references(() => attributeDefinitions.id),
-    /** number / integer: the value · range: the lower bound */
-    valueMin: decimal("value_min", 14, 4),
-    /** range: the upper bound */
-    valueMax: decimal("value_max", 14, 4),
-    /** number: "lt" (<), "lte" (≤), "gte" (≥), "gt" (>) or NULL (=) */
-    comparator: varchar("comparator", { length: 3 }),
-    /** text and enum */
-    valueText: text("value_text"),
-  },
-  (t) => [
-    primaryKey({ columns: [t.offerId, t.attributeId] }),
-    oneOf("offer_attribute_values_comparator_check", t.comparator, COMPARATORS),
-  ],
-);
-
 /** History (X-04): one snapshot per saved state of an offer, with the actor and the status at that time. */
 /**
  * Own photo of an offer (prototype): one JPEG per offer, re-encoded in the browser (smaller, without EXIF/GPS) and
@@ -436,23 +411,6 @@ export const offerPhotos = pgTable("offer_photos", {
   jpegBase64: text("jpeg_base64").notNull(),
   updatedAt: updatedAt(),
 });
-
-export const offerRevisions = pgTable(
-  "offer_revisions",
-  {
-    offerId: ref("offer_id")
-      .notNull()
-      .references(() => offers.id, { onDelete: "cascade" }),
-    revision: integer("revision").notNull(),
-    actorUserId: text("actor_user_id").notNull(),
-    /** What happened: created, updated, published, renewed, closed */
-    action: varchar("action", { length: 20 }).notNull(),
-    status: varchar("status", { length: 20 }).notNull(),
-    snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [primaryKey({ columns: [t.offerId, t.revision] })],
-);
 
 /** Private enquiry about one offer with at most one response (D11): no chat, no contract, no stock change. */
 export const enquiries = pgTable(
@@ -524,7 +482,7 @@ export const requests = pgTable(
     title: varchar("title", { length: 200 }).notNull(),
     description: text("description"),
     categoryId: ref("category_id").references(() => materialCategories.id),
-    /** Accepted origins; empty = any. Accepted types and forms are rows in request_types / request_forms. */
+    /** Accepted origins; empty = any. Accepted types and forms are the JSON lists type_ids / form_ids. */
     origins: jsonb("origins").$type<string[]>().notNull().default([]),
     quantity: decimal("quantity", 14, 3),
     unitKey: varchar("unit_key", { length: 10 }).references(() => units.key),
@@ -544,6 +502,11 @@ export const requests = pgTable(
     /** Minimum evidence needed; NULL = any. */
     evidenceStatus: varchar("evidence_status", { length: 20 }),
     sampleRequired: boolean("sample_required").notNull().default(false),
+    /** Accepted material types and forms (ids of the catalogue, checked against it by requestProblems(), X-02). */
+    typeIds: jsonb("type_ids").$type<number[]>().notNull().default([]),
+    formIds: jsonb("form_ids").$type<number[]>().notNull().default([]),
+    /** Technical criteria by attribute key: accepted range or value, required or preferred; missing key = none. */
+    criteria: jsonb("criteria").$type<Criteria>().notNull().default({}),
     closureReason: varchar("closure_reason", { length: 20 }),
     /** Set by the server from the owning site, like offers. */
     provenance: varchar("provenance", { length: 20 }).notNull().default("self_declared"),
@@ -574,73 +537,6 @@ export const requests = pgTable(
         and ${t.frequency} is not null and ${t.expiresAt} is not null and ${t.publishedAt} is not null)`,
     ),
   ],
-);
-
-/** Accepted material types of a request (foreign keys keep them inside the catalogue, X-02). */
-export const requestTypes = pgTable(
-  "request_types",
-  {
-    requestId: ref("request_id")
-      .notNull()
-      .references(() => requests.id, { onDelete: "cascade" }),
-    typeId: ref("type_id")
-      .notNull()
-      .references(() => materialTypes.id),
-  },
-  (t) => [primaryKey({ columns: [t.requestId, t.typeId] })],
-);
-
-/** Accepted forms of a request. */
-export const requestForms = pgTable(
-  "request_forms",
-  {
-    requestId: ref("request_id")
-      .notNull()
-      .references(() => requests.id, { onDelete: "cascade" }),
-    formId: ref("form_id")
-      .notNull()
-      .references(() => materialForms.id),
-  },
-  (t) => [primaryKey({ columns: [t.requestId, t.formId] })],
-);
-
-/**
- * Technical criterion of a request: an accepted range (numbers, either bound open) or value (enum, text), marked
- * as a hard requirement or a preference. No row = no criterion for that attribute.
- */
-export const requestCriteria = pgTable(
-  "request_criteria",
-  {
-    requestId: ref("request_id")
-      .notNull()
-      .references(() => requests.id, { onDelete: "cascade" }),
-    attributeId: ref("attribute_id")
-      .notNull()
-      .references(() => attributeDefinitions.id),
-    kind: varchar("kind", { length: 10 }).notNull(),
-    valueMin: decimal("value_min", 14, 4),
-    valueMax: decimal("value_max", 14, 4),
-    valueText: text("value_text"),
-  },
-  (t) => [primaryKey({ columns: [t.requestId, t.attributeId] }), oneOf("request_criteria_kind_check", t.kind, CRITERION_KINDS)],
-);
-
-/** History (X-04, L2-004): one snapshot per saved state of a request – an edited quantity stays identifiable. */
-export const requestRevisions = pgTable(
-  "request_revisions",
-  {
-    requestId: ref("request_id")
-      .notNull()
-      .references(() => requests.id, { onDelete: "cascade" }),
-    revision: integer("revision").notNull(),
-    actorUserId: text("actor_user_id").notNull(),
-    /** created, updated, published, renewed, closed */
-    action: varchar("action", { length: 20 }).notNull(),
-    status: varchar("status", { length: 20 }).notNull(),
-    snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [primaryKey({ columns: [t.requestId, t.revision] })],
 );
 
 /**
@@ -837,27 +733,6 @@ export const exchanges = pgTable(
   ],
 );
 
-/** History (X-04): one snapshot per saved state of an exchange, with the actor and the status at that time. */
-export const exchangeEvents = pgTable(
-  "exchange_events",
-  {
-    exchangeId: ref("exchange_id")
-      .notNull()
-      .references(() => exchanges.id, { onDelete: "cascade" }),
-    revision: integer("revision").notNull(),
-    siteId: ref("site_id")
-      .notNull()
-      .references(() => sites.id),
-    actorUserId: text("actor_user_id").notNull(),
-    /** planned, updated, completed, cancelled */
-    action: varchar("action", { length: 20 }).notNull(),
-    status: varchar("status", { length: 20 }).notNull(),
-    snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [primaryKey({ columns: [t.exchangeId, t.revision] })],
-);
-
 /**
  * Emission factor (L2-008, D18) with unit, version, geography and system boundary. A stored version never changes;
  * a new value is a new row with a new version. `example` marks a demo value without a source – every result that
@@ -997,26 +872,6 @@ export const contracts = pgTable(
     check("contracts_voided_check", sql`(${t.status} = 'voided') = (${t.voidedAt} is not null) and (${t.voidedAt} is null) = (${t.voidedBySiteId} is null)`),
     check("contracts_revision_check", sql`${t.revision} >= 1`),
   ],
-);
-
-/** Audit trail of a contract: created, signed (per site), voided – with the site, the user and the time. */
-export const contractEvents = pgTable(
-  "contract_events",
-  {
-    contractId: ref("contract_id")
-      .notNull()
-      .references(() => contracts.id, { onDelete: "cascade" }),
-    revision: integer("revision").notNull(),
-    siteId: ref("site_id")
-      .notNull()
-      .references(() => sites.id),
-    actorUserId: text("actor_user_id").notNull(),
-    /** created, signed, voided */
-    action: varchar("action", { length: 20 }).notNull(),
-    status: varchar("status", { length: 30 }).notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [primaryKey({ columns: [t.contractId, t.revision] })],
 );
 
 /**
