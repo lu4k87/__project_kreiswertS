@@ -1443,11 +1443,11 @@ def page():
     k = kind_counts()
     total, auth = sum(k.values()), k.get("login", 0)
     H.append('<p class="intro">' + L(
-        f"{total - auth} platform tables plus {auth} login tables (2026-12-02: 40 → 30). Lists that belong to one record "
+        f"{total - auth} platform tables plus {auth} login tables (2026-12-02: 39 → 30). Lists that belong to one record "
         "(delivery options, attribute values, accepted types, forms and criteria, permitted units) are JSON columns on that row; "
         "one table <code>history</code> keeps every saved state of offers, requests, exchanges, contracts and site checks. "
         "A physical site (<code>sites</code>) is the centre of the data.",
-        f"{total - auth} Plattform-Tabellen plus {auth} Anmelde-Tabellen (2026-12-02: 40 → 30). Listen, die zu einem Datensatz "
+        f"{total - auth} Plattform-Tabellen plus {auth} Anmelde-Tabellen (2026-12-02: 39 → 30). Listen, die zu einem Datensatz "
         "gehören (Lieferoptionen, Attributwerte, akzeptierte Typen, Formen und Kriterien, erlaubte Einheiten), sind JSON-Spalten "
         "an dieser Zeile; eine Tabelle <code>history</code> hält jeden gespeicherten Stand von Angeboten, Gesuchen, Austauschen, "
         "Verträgen und Standort-Prüfungen. Ein physischer Standort (<code>sites</code>) ist der Mittelpunkt der Daten.") + '</p>')
