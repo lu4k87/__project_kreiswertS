@@ -218,7 +218,9 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
 
   async function save(target: "draft" | "preview") {
     setMessage(null);
-    const checked = checkForm(state, catalogue, published ? "publish" : "draft", today);
+    // "Preview offer" checks everything that publishing needs (user 2026-12-06, "Pflicht:A"): missing fields are marked
+    // here, with the focus in the first one, instead of a list on the preview page. A draft may stay incomplete.
+    const checked = checkForm(state, catalogue, published || target === "preview" ? "publish" : "draft", today);
     if (!checked.ok) return showProblems(checked.problems);
     setErrors({});
     setBusy(target);

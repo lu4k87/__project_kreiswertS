@@ -42,7 +42,8 @@ export function PlatformHeader({ t, locale, isAdmin, unread = 0, company }: Prop
         {n.skip}
       </a>
       <div className="mx-auto flex min-h-[68px] max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 sm:min-h-[88px] sm:px-12">
-        <Link href={ROUTES.dashboard} aria-label={t.common.home} className="flex flex-none items-center gap-3 rounded-lg">
+        {/* The logo leads to the start page for everybody (testers' wish, user 2026-12-06, "Logo:A"); the dashboard is the first menu entry. */}
+        <Link href={ROUTES.home} aria-label={t.common.home} className="flex flex-none items-center gap-3 rounded-lg">
           {/* below 456 px only the mark: the wordmark, the bell and both menus do not fit into one row there */}
           <BrandLogo text={t.common.brand} textClassName="max-[28.5rem]:hidden" />
         </Link>
