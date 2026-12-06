@@ -28,7 +28,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import type { PlatformMessages } from "@/i18n/platform";
-import { arc, boundsOf, circleRing, sliceAlong, spreadOffsets, stackShifts, type GeoPoint, type Position, type ScreenBox } from "./geo";
+import { arc, boundsOf, circleRing, onMapSurface, sliceAlong, spreadOffsets, stackShifts, type GeoPoint, type Position, type ScreenBox } from "./geo";
 import { markerClass, type MarkerKind } from "./marker-style";
 import { flowAt, materialColour, PATHWAY_WASH, REVEAL, revealProgress, revealTotal, revealWindow, ripple, tipLight, type FlowFeature } from "./pathway-style";
 import { popupContent, type PopupLink, type PopupSpec, type PopupStat } from "./popup-content";
@@ -454,7 +454,8 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
 
     // Park areas: a click on the area opens the park popup (names and links) – the list repeats them.
     const parkPopup = keepInFrame(map, new lib.Popup({ offset: 4, maxWidth: POPUP_WIDTH }), reduceMotion);
-    const onParkClick = (event: { lngLat: { lng: number; lat: number }; features?: { properties: Record<string, unknown> }[] }) => {
+    const onParkClick = (event: { originalEvent: Event; lngLat: { lng: number; lat: number }; features?: { properties: Record<string, unknown> }[] }) => {
+      if (!onMapSurface(event.originalEvent.target, map.getCanvas())) return; // a marker on the park opens its own popup
       const park = parks.find((entry) => entry.id === Number(event.features?.[0]?.properties.id));
       if (!park) return;
       parkPopup
