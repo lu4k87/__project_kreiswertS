@@ -1,4 +1,5 @@
 [Claude] [KreiswertS] Vorschau: Freitext-Suchfeld für Angebote
+übernommen von mk-dev-55 am 2026-12-06 21:25
 Rückmeldung an: mk-dev-c7
 Kontext: „Sonstiges“ + Pflichtfeld „… benennen“ ist fertig
   (Commit 8a18c36): offers.type_other, form_other,
