@@ -1,6 +1,7 @@
 // Example pictures per material form, material category, legal status, side of an exchange and kind of company.
 // Decision of 2026-11-28: own 3D renders (Blender, scripts/images/render.py) instead of stock photos, so no licence
-// conditions apply; still no upload (F4). Every picture is an example of the form, never a picture of the batch.
+// conditions apply. Every example picture shows the form, never the batch; an offer's own cover photo (user decision
+// 2026-12-06, src/server/dal/offer-photos.ts) takes its place wherever MaterialPhoto gets one.
 // `alt=""` because the text next to the picture names the form.
 import Image from "next/image";
 import type { ReactNode } from "react";
@@ -63,8 +64,14 @@ export function photoOfMaterial(form: string | null | undefined, category?: stri
   return FORM_PHOTOS[form ?? ""];
 }
 
-/** Example photo of a material form; forms without a photo get a neutral tile with an icon. */
-export function MaterialPhoto({ form, category, sizes, className = "" }: { form: string | null | undefined; category?: string | null; sizes: string; className?: string }) {
+/**
+ * Picture of an offer: its own cover photo (`photo`, a URL of the app) if it has one, otherwise the example picture of
+ * its material form; forms without one get a neutral tile with an icon.
+ */
+export function MaterialPhoto({ form, category, photo: own, sizes, className = "" }: { form: string | null | undefined; category?: string | null; photo?: string | null; sizes: string; className?: string }) {
+  // a plain <img>: the photo needs the session cookie, which the image optimiser of next/image would not send
+  // eslint-disable-next-line @next/next/no-img-element
+  if (own) return <img src={own} alt="" loading="lazy" decoding="async" className={`block rounded-xl bg-map object-cover ${className}`} />;
   const photo = photoOfMaterial(form, category);
   if (photo) return <StockPhoto photo={photo} sizes={sizes} className={className} />;
   return (

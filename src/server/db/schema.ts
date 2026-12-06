@@ -12,6 +12,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -1178,5 +1179,32 @@ export const notifications = pgTable(
   (t) => [
     uniqueIndex("notifications_site_offer_key").on(t.siteId, t.offerId),
     index("notifications_site_idx").on(t.siteId, t.createdAt),
+  ],
+);
+
+/** Binary column (PostgreSQL bytea): `pg` returns a Buffer, PGlite (demo) a Uint8Array – both are Uint8Array. */
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
+
+/**
+ * Cover photo of an offer (user decision 2026-12-06, replaces F4 "no upload"): at most one per offer, stored only as
+ * the picture the server re-encoded itself (src/server/images.ts) – never the uploaded file, so no metadata or
+ * location survives. Deleting the offer deletes its photo.
+ */
+export const offerPhotos = pgTable(
+  "offer_photos",
+  {
+    offerId: ref("offer_id")
+      .primaryKey()
+      .references(() => offers.id, { onDelete: "cascade" }),
+    mimeType: varchar("mime_type", { length: 20 }).notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    data: bytea("data").notNull(),
+    /** Time of the last upload: part of the picture's URL, so a replaced photo is never served from a cache. */
+    storedAt: timestamp("stored_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    oneOf("offer_photos_mime_type_check", t.mimeType, ["image/webp", "image/jpeg"]),
+    check("offer_photos_size_check", sql`octet_length(${t.data}) between 1 and 2097152`),
   ],
 );

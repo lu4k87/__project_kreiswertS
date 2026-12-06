@@ -110,6 +110,7 @@ export function OfferCard({
       <MaterialPhoto
         form={offer.form?.key}
         category={offer.category?.key}
+        photo={offer.photo}
         sizes={interactivePreview ? "(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" : "120px"}
         className={`${interactivePreview ? "h-28 w-full" : "hidden h-[5.625rem] w-[7.5rem] sm:grid"} transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:transition-none`}
       />

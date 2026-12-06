@@ -12,7 +12,7 @@ import { ROUTES, editOfferPath } from "@/components/layout/links";
 import { OfferForm } from "@/components/offers/offer-form";
 import { platformPage } from "../../../gate";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; photo?: string }> };
 
 export default async function EditOfferPage({ params, searchParams }: Props) {
   const id = idParam.safeParse((await params).id);
@@ -38,10 +38,13 @@ export default async function EditOfferPage({ params, searchParams }: Props) {
   if (status !== "verified" && offer.status !== "draft") return <>{header}<Notice tone="attention" title={p.gate.pendingTitle}>{p.errors.api.NOT_VERIFIED}</Notice></>;
 
   const [catalogue, site] = await Promise.all([getCatalogue(), getMySite(page.viewer)]);
+  const query = await searchParams;
   return (
     <>
       {header}
-      {(await searchParams).saved === "1" && <Notice tone="success" live>{p.offerForm.saved}</Notice>}
+      {/* a new offer whose photo upload failed lands here (offer-form.tsx): saved, but without the photo */}
+      {query.saved === "1" && query.photo === "failed" && <Notice tone="attention" live>{p.offerForm.photoFailed}</Notice>}
+      {query.saved === "1" && query.photo !== "failed" && <Notice tone="success" live>{p.offerForm.saved}</Notice>}
       {status === "pending" && <Notice tone="attention">{p.offerForm.pendingNote}</Notice>}
       <OfferForm
         // a new revision from the server (after router.refresh()) starts the form from the stored state again
@@ -51,6 +54,7 @@ export default async function EditOfferPage({ params, searchParams }: Props) {
         revision={offer.revision}
         status={offer.status}
         initial={offer.input}
+        photo={offer.photo}
         catalogue={catalogue}
         site={{ name: site.name, parkName: site.park?.name ?? null, city: site.city }}
         t={p}

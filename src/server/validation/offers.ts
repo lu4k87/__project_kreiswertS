@@ -25,6 +25,7 @@ import {
 } from "../domain/listing";
 import { MAX_ATTRIBUTE_TEXT } from "../domain/attributes";
 import { MAX_OTHER_NAME } from "../domain/catalogue";
+import { MAX_PHOTO_BASE64 } from "../domain/photo";
 import { HAS_LETTER_OR_DIGIT, decimal, idParam, isoDate, line, nullable, optionalParam, paragraph } from "./common";
 
 /** No category has anywhere near this many attributes; the limit keeps bodies and history snapshots small. */
@@ -150,3 +151,12 @@ export type EnquiryInput = z.infer<typeof enquiryInput>;
 
 /** Body of POST /api/my/enquiries/[id]/response. */
 export const enquiryResponseInput = z.object({ response: paragraph(2000).min(2).regex(HAS_LETTER_OR_DIGIT) });
+
+/**
+ * Body of PUT /api/my/offers/[id]/photo: the file as base64 inside JSON – the route frame accepts writes only as JSON
+ * (no cross-site form can send it). Type, size and content are checked on the decoded bytes (src/server/domain/photo.ts).
+ */
+export const photoUpload = z.strictObject({ data: z.base64().min(4).max(MAX_PHOTO_BASE64) });
+
+/** Largest JSON body of a photo upload: the base64 text plus the few characters around it. */
+export const PHOTO_UPLOAD_MAX_BYTES = MAX_PHOTO_BASE64 + 64;

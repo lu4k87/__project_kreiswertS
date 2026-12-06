@@ -48,6 +48,7 @@ const record: OfferRecord = {
   publishedAt: new Date("2026-11-26T10:00:00Z"),
   closedAt: null,
   updatedAt: new Date("2026-11-26T10:00:00Z"),
+  photoVersion: null,
   site: {
     id: 2,
     name: "Standort B",
@@ -121,6 +122,11 @@ describe("offerCard (L1-015)", () => {
     expect(offerCard({ ...record, collectionUntil: "2026-11-30" }, siteC, now).urgent).toBe(true);
     expect(offerCard({ ...record, collectionUntil: "2027-01-15" }, siteC, now).urgent).toBe(false);
     expect(offerCard({ ...record, collectionUntil: null }, siteC, now).urgent).toBe(false);
+  });
+
+  it("shows the cover photo under a versioned URL, or none (example picture)", () => {
+    expect(offerCard(record, null, now).photo).toBeNull();
+    expect(offerCard({ ...record, photoVersion: 1764150000000 }, null, now).photo).toBe("/api/offers/42/photo?v=1764150000000");
   });
 
   it("shows an active offer past its expiry date as expired", () => {

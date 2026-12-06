@@ -6,6 +6,7 @@ import type { Named } from "../domain/catalogue";
 import { calendarDay, isUrgent } from "../domain/dates";
 import { coordinatesOf, distanceKm, type Coordinates } from "../domain/geo";
 import { listingRef, type DeliveryTerm } from "../domain/listing";
+import { offerPhotoUrl } from "../domain/photo";
 import { effectiveOfferStatus, type OfferDisplayStatus, type OfferStatus, type VerificationStatus } from "../domain/status";
 
 export type MaterialRef = (Named & { id: number; key: string }) | null;
@@ -81,6 +82,8 @@ export type OfferRecord = {
   publishedAt: Date | null;
   closedAt: Date | null;
   updatedAt: Date;
+  /** Time of the upload of the cover photo (ms); null = no photo, the example picture of the form shows. */
+  photoVersion: number | null;
   site: OfferSiteRecord;
   deliveryOptions: DeliveryOption[];
   attributes: AttributeValues;
@@ -120,6 +123,8 @@ export type OfferCard = {
   distanceKm: number | null;
   /** false = the supplying site has no coordinates: stays in the list, missing on the map. */
   hasLocation: boolean;
+  /** URL of the cover photo; null = the example picture of the material form. */
+  photo: string | null;
 };
 
 export type SupplierView = {
@@ -167,6 +172,11 @@ export type OfferDetail = OfferCard & {
 /** What a non-owner gets for a closed or expired listing: that it existed and is unavailable, nothing else. */
 export type UnavailableOffer = { unavailable: true; id: number; ref: string; title: string; status: OfferDisplayStatus };
 
+/** URL of the cover photo of an offer, or null. */
+export function photoOf(record: Pick<OfferRecord, "id" | "photoVersion">): string | null {
+  return record.photoVersion === null ? null : offerPhotoUrl(record.id, record.photoVersion);
+}
+
 export function offerCard(record: OfferRecord, from: Coordinates | null, now: Date = new Date()): OfferCard {
   const location = coordinatesOf(record.site);
   return {
@@ -204,6 +214,7 @@ export function offerCard(record: OfferRecord, from: Coordinates | null, now: Da
     },
     distanceKm: distanceKm(from, location),
     hasLocation: location !== null,
+    photo: photoOf(record),
   };
 }
 

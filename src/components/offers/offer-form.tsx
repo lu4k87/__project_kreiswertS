@@ -2,6 +2,7 @@
 // Create / edit a material offer (PG-08, wireframes "create offer"): numbered sections that open and close, technical
 // fields that follow category and form, a live preview next to the form on wide screens, "Save as draft" and
 // "Preview offer". The browser checks with the same schema and rules as the server – the server checks again.
+// The cover photo is chosen in the live preview and sent after the offer itself is saved (it needs the offer's id).
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
@@ -29,6 +30,7 @@ import {
   type DeliveryTerm,
   type PriceMode,
 } from "@/server/domain/listing";
+import { photoFileProblem } from "@/server/domain/photo";
 import { amountRule } from "@/server/domain/price";
 import type { OfferDisplayStatus } from "@/server/domain/status";
 import type { OfferInput } from "@/server/validation/offers";
@@ -40,7 +42,7 @@ import { ChevronDownIcon } from "@/components/ui/icons";
 import { editOfferPath, previewOfferPath } from "@/components/layout/links";
 import { makeFormatters } from "./format";
 import { attributesOf, checkForm, emptyAttribute, fromInput, type AttributeState, type FormState } from "./offer-form-state";
-import { OfferLivePreview } from "./offer-live-preview";
+import { OfferLivePreview, type CoverPhotoState } from "./offer-live-preview";
 
 const SECTIONS = ["material", "quantity", "specs", "origin", "pricing", "delivery", "evidence"] as const;
 type SectionKey = (typeof SECTIONS)[number];
@@ -63,6 +65,8 @@ type Props = {
   revision?: number;
   status?: OfferDisplayStatus;
   initial: OfferInput;
+  /** URL of the stored cover photo (edit), null/absent = none yet. */
+  photo?: string | null;
   catalogue: Catalogue;
   site: { name: string; parkName: string | null; city: string };
   t: PlatformMessages;
@@ -71,7 +75,20 @@ type Props = {
   today: string;
 };
 
-export function OfferForm({ mode, offerId, revision: initialRevision, status = "draft", initial, catalogue, site, t, locale, today }: Props) {
+/** The cover photo between two saves: stored on the server, a newly chosen file, or the stored one marked for removal. */
+type PhotoDraft = { stored: string | null; chosen: { file: File; url: string } | null; remove: boolean; error: string | null };
+
+/** The file as base64 (without the "data:…;base64," prefix) for the JSON body of the upload. */
+function base64Of(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+export function OfferForm({ mode, offerId, revision: initialRevision, status = "draft", initial, photo: storedPhoto = null, catalogue, site, t, locale, today }: Props) {
   const router = useRouter();
   const f = t.offerForm;
   const formRef = useRef<HTMLFormElement>(null);
@@ -81,6 +98,7 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [busy, setBusy] = useState<"draft" | "preview" | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [photo, setPhoto] = useState<PhotoDraft>({ stored: storedPhoto, chosen: null, remove: false, error: null });
   const [open, setOpen] = useState<Record<SectionKey, boolean>>({ material: true, quantity: true, specs: true, origin: mode === "edit", pricing: mode === "edit", delivery: mode === "edit", evidence: mode === "edit" });
   const [focusErrors, setFocusErrors] = useState(0);
   /** The section the user is in: the one chosen in the list of sections or holding the focus. */
@@ -98,6 +116,54 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   const setDelivery = (term: DeliveryTerm, change: Partial<FormState["delivery"][DeliveryTerm]>) => set("delivery", { ...state.delivery, [term]: { ...state.delivery[term], ...change } });
   const setAttribute = (key: string, change: Partial<AttributeState>) => set("attributes", { ...state.attributes, [key]: { ...(state.attributes[key] ?? emptyAttribute), ...change } });
   const error = (field: string) => (errors[field] ? fieldErrorText(errors[field], t.errors) : undefined);
+
+  // A chosen file is shown through a blob: URL – release it when it is replaced or the form goes.
+  const chosenUrl = photo.chosen?.url;
+  useEffect(() => (chosenUrl ? () => URL.revokeObjectURL(chosenUrl) : undefined), [chosenUrl]);
+
+  const choosePhoto = (file: File) => {
+    const problem = photoFileProblem(file);
+    if (problem) return setPhoto((current) => ({ ...current, error: fieldErrorText(problem, t.errors) }));
+    setPhoto((current) => ({ ...current, chosen: { file, url: URL.createObjectURL(file) }, remove: false, error: null }));
+    setDirty(true);
+  };
+  const removePhoto = () => {
+    setPhoto((current) => ({ ...current, chosen: null, remove: current.stored !== null, error: null }));
+    setDirty(true);
+  };
+  const photoView: CoverPhotoState = {
+    url: photo.chosen?.url ?? (photo.remove ? null : photo.stored),
+    unsaved: photo.chosen ? "added" : photo.remove ? "removed" : null,
+    error: photo.error,
+  };
+
+  /** Sends a chosen photo or the removal once the offer has its id; true = nothing left to send. */
+  async function savePhoto(id: number): Promise<boolean> {
+    if (photo.chosen) {
+      let data: string;
+      try {
+        data = await base64Of(photo.chosen.file);
+      } catch {
+        setPhoto((current) => ({ ...current, error: fieldErrorText("PHOTO_UNREADABLE", t.errors) }));
+        return false;
+      }
+      const result = await apiRequest<{ photo: string }>("PUT", `/api/my/offers/${id}/photo`, { data });
+      if (!result.ok) {
+        const code = result.error.fields[0]?.code;
+        setPhoto((current) => ({ ...current, error: code ? fieldErrorText(code, t.errors) : apiErrorText(result.error, t.errors) }));
+        return false;
+      }
+      setPhoto({ stored: result.data.photo, chosen: null, remove: false, error: null });
+    } else if (photo.remove) {
+      const result = await apiRequest<{ photo: null }>("DELETE", `/api/my/offers/${id}/photo`);
+      if (!result.ok) {
+        setPhoto((current) => ({ ...current, error: apiErrorText(result.error, t.errors) }));
+        return false;
+      }
+      setPhoto({ stored: null, chosen: null, remove: false, error: null });
+    }
+    return true;
+  }
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {
@@ -235,13 +301,20 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
       mode === "create" || offerId === undefined
         ? await apiRequest<{ id: number; revision: number }>("POST", "/api/my/offers", checked.body)
         : await apiRequest<{ id: number; revision: number }>("PUT", `/api/my/offers/${offerId}`, { ...checked.body, expectedRevision: revision });
-    setBusy(null);
     if (!result.ok) {
+      setBusy(null);
       if (result.error.fields.length > 0) return showProblems(result.error.fields);
       return setMessage({ tone: "error", text: apiErrorText(result.error, t.errors) });
     }
-    setDirty(false);
     setRevision(result.data.revision);
+    const photoSaved = await savePhoto(result.data.id);
+    setBusy(null);
+    if (!photoSaved) {
+      // the offer is saved, the photo is not: a new offer moves to its edit page, which says so
+      if (mode === "create") return router.replace(`${editOfferPath(result.data.id)}?saved=1&photo=failed`);
+      return setMessage({ tone: "error", text: f.photoFailed });
+    }
+    setDirty(false);
     if (target === "preview") return router.push(previewOfferPath(result.data.id));
     if (mode === "create") return router.replace(`${editOfferPath(result.data.id)}?saved=1`);
     setMessage({ tone: "success", text: f.saved });
@@ -598,7 +671,7 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
         </div>
       </form>
 
-      <OfferLivePreview state={state} catalogue={catalogue} site={site} t={t} locale={locale} format={format} />
+      <OfferLivePreview state={state} catalogue={catalogue} site={site} t={t} locale={locale} format={format} photo={photoView} onPhotoChoose={choosePhoto} onPhotoRemove={removePhoto} />
     </div>
   );
 }

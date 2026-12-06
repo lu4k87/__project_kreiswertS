@@ -24,6 +24,7 @@ import {
   materialTypes,
   offerAttributeValues,
   offerDeliveryOptions,
+  offerPhotos,
   offerRevisions,
   offers,
   sites,
@@ -45,6 +46,7 @@ import { getCatalogue } from "./catalogue";
 import {
   offerCard,
   offerDetail,
+  photoOf,
   unavailableOffer,
   type OfferCard,
   type OfferDetail,
@@ -86,6 +88,7 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
       },
       companyName: companies.name,
       parkName: industrialParks.name,
+      photoStoredAt: offerPhotos.storedAt,
     })
     .from(offers)
     .innerJoin(sites, eq(offers.siteId, sites.id))
@@ -94,6 +97,7 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
     .leftJoin(materialCategories, eq(offers.categoryId, materialCategories.id))
     .leftJoin(materialTypes, eq(offers.typeId, materialTypes.id))
     .leftJoin(materialForms, eq(offers.formId, materialForms.id))
+    .leftJoin(offerPhotos, eq(offerPhotos.offerId, offers.id))
     .where(where)
     .orderBy(desc(offers.publishedAt), desc(offers.id))
     .limit(limit);
@@ -116,7 +120,7 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
       .where(inArray(offerAttributeValues.offerId, ids)),
   ]);
 
-  return rows.map(({ offer, category, type, form, site, companyName, parkName }) => {
+  return rows.map(({ offer, category, type, form, site, companyName, parkName, photoStoredAt }) => {
     const attributes: AttributeValues = {};
     for (const value of values) {
       if (value.offerId !== offer.id) continue;
@@ -134,6 +138,7 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
       type,
       form,
       site: { ...site, companyName, parkName, verificationStatus: site.verificationStatus as VerificationStatus },
+      photoVersion: photoStoredAt?.getTime() ?? null,
       deliveryOptions: options
         .filter((option) => option.offerId === offer.id)
         .map(({ term, namedPlace, incotermsVersion, customNote }) => ({ term: term as DeliveryTerm, namedPlace, incotermsVersion, customNote }))
@@ -311,7 +316,7 @@ export async function listMyOffers(viewer: Viewer): Promise<MyOffer[]> {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export type EditableOffer = { id: number; status: OfferDisplayStatus; revision: number; input: OfferInput };
+export type EditableOffer = { id: number; status: OfferDisplayStatus; revision: number; input: OfferInput; photo: string | null };
 
 function toInput(record: OfferRecord): OfferInput {
   return {
@@ -369,6 +374,7 @@ export async function getMyOffer(viewer: Viewer, offerId: number): Promise<Edita
     status: effectiveOfferStatus(record.status, record.expiresAt),
     revision: record.revision,
     input: toInput(record),
+    photo: photoOf(record),
   };
 }
 
@@ -594,6 +600,8 @@ export async function closeOffer(viewer: Viewer, offerId: number): Promise<{ id:
       .returning({ revision: offers.revision });
     // lost a race against another close → already closed, still fine
     if (!row) return { id: offerId, revision: record.revision, status: "closed" as const };
+    // nobody sees a closed listing's photo any more → it is not kept (security review 2026-12-06, data minimisation)
+    await tx.delete(offerPhotos).where(eq(offerPhotos.offerId, offerId));
     await writeRevision(tx, offerId, row.revision, userId, "closed", "closed", toInput(record));
     return { id: offerId, revision: row.revision, status: "closed" as const };
   });

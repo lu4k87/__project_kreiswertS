@@ -1058,5 +1058,10 @@
 "# TypeScript + Vitest\nnpm run check\n# production build\nnpm run build": "# TypeScript + Vitest\nnpm run check\n# Produktions-Build\nnpm run build",
 "Next step of a trade: seven steps from agreement to completed payment, who acts and where – read only": "Nächster Schritt eines Handels: sieben Schritte von der Einigung bis zur abgeschlossenen Zahlung, wer handelt und wo – nur lesend",
 "accepted terms: 11 Incoterms 2020 + custom": "zugelassene Bedingungen: 11 Incoterms 2020 + eigene",
-"Delivery rules (risk, carriage, insurance, customs), specifications, evidence, supplier": "Lieferregeln (Gefahr, Fracht, Versicherung, Zoll), Spezifikationen, Nachweise, Anbieter"
+"Delivery rules (risk, carriage, insurance, customs), specifications, evidence, supplier": "Lieferregeln (Gefahr, Fracht, Versicherung, Zoll), Spezifikationen, Nachweise, Anbieter",
+"data (base64 of a JPG, PNG or WebP ≤ 5 MB)": "data (Base64 eines JPG, PNG oder WebP ≤ 5 MB)",
+"– stored only as a picture the server drew anew (no metadata) · 422": "– gespeichert wird nur ein vom Server neu gerechnetes Bild (ohne Metadaten) · 422",
+"whoever may see the offer · owner always": "wer das Angebot sehen darf · Eigentümer immer",
+"the cover photo (WebP, re-encoded on upload) · 404 without a photo or without access": "das Titelbild (WebP, beim Hochladen neu gerechnet) · 404 ohne Foto oder ohne Zugriff",
+"one cover photo, re-encoded, goes with the offer": "ein Titelbild, neu gerechnet, wird mit dem Angebot gelöscht"
 }
