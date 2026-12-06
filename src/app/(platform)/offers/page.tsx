@@ -13,6 +13,7 @@ import { OfferCard } from "@/components/offers/offer-card";
 import { SearchFilters, searchParamsOf } from "@/components/offers/search-filters";
 import { describeFilters } from "@/components/alerts/describe";
 import { SaveSearchForm } from "@/components/alerts/save-search-form";
+import { searchWords } from "@/server/domain/text-search";
 import { platformPage } from "../gate";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -25,6 +26,7 @@ export default async function OffersPage({ searchParams }: Props) {
   const parsed = offerSearchQuery.safeParse(await searchParams);
   const query = parsed.success ? parsed.data : offerSearchQuery.parse({}); // an invalid filter counts as no filter
   const [result, catalogue, parks] = await Promise.all([searchOffers(page.viewer, query), getCatalogue(), listParks()]);
+  const words = searchWords(query.q);
   const format = makeFormatters(page.locale, p, catalogue.units);
   const s = p.search;
   const ownPark = page.viewer.role === "member" && page.viewer.site.parkId != null;
@@ -76,7 +78,14 @@ export default async function OffersPage({ searchParams }: Props) {
         <SearchFilters action={ROUTES.offers} query={query} catalogue={catalogue} parks={parks} t={p} locale={page.locale} hasOwnPark={ownPark} layout="bar" />
         {/* function no. 19: only a verified site can save a search (the administrator has none) */}
         {page.viewer.role === "member" && (
-          <SaveSearchForm key={searchParamsOf(query)} query={searchParamsOf(query)} defaultName={describeFilters(query, catalogue, parks, p, page.locale)} t={p} />
+          <SaveSearchForm
+            key={searchParamsOf(query)}
+            query={searchParamsOf(query)}
+            defaultName={describeFilters(query, catalogue, parks, p, page.locale)}
+            t={p}
+            term={query.q}
+            locale={page.locale}
+          />
         )}
       </div>
 
@@ -134,6 +143,7 @@ export default async function OffersPage({ searchParams }: Props) {
                       format={format}
                       showDistance={page.viewer.role === "member"}
                       interactivePreview
+                      searchWords={words}
                     />
                   </li>
                 ))}

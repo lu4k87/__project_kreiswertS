@@ -7,6 +7,7 @@ import type { PlatformMessages } from "@/i18n/platform";
 import { nameOf, withOtherName } from "@/server/domain/catalogue";
 import { deliveryMode } from "@/server/domain/delivery";
 import type { Origin } from "@/server/domain/listing";
+import { containsAllWords, excerpt, markedParts } from "@/server/domain/text-search";
 import type { OfferCard as OfferCardData } from "@/server/dal/offer-view";
 import { Badge } from "@/components/ui/elements";
 import { ArrowRightIcon, BuildingIcon, CalendarIcon, MapPinIcon, RefreshIcon, TruckIcon } from "@/components/ui/icons";
@@ -32,7 +33,22 @@ type Props = {
   layout?: "card" | "row" | "split";
   /** Show the searchable offer details in an overlay on hover/focus. */
   interactivePreview?: boolean;
+  /** Words of the free-text search: marked in title and material; a match only in the description is quoted. */
+  searchWords?: string[];
 };
+
+/** The text with every match of the search words in <mark>. */
+function Marked({ text, words }: { text: string; words: string[] }) {
+  return markedParts(text, words).map((part, index) =>
+    part.hit ? (
+      <mark key={index} className="rounded-sm bg-map-request-soft px-px text-ink">
+        {part.text}
+      </mark>
+    ) : (
+      part.text
+    ),
+  );
+}
 
 export function OfferCard({
   offer,
@@ -45,6 +61,7 @@ export function OfferCard({
   headingLevel = 3,
   layout = "card",
   interactivePreview = false,
+  searchWords = [],
 }: Props) {
   const row = layout === "row";
   const split = layout === "split";
@@ -53,6 +70,10 @@ export function OfferCard({
   const typeName = offer.type ? withOtherName(nameOf(offer.type, locale), offer.type.key, offer.typeOther, t.common.other) : null;
   const formName = offer.form ? withOtherName(nameOf(offer.form, locale), offer.form.key, offer.formOther, t.common.other) : null;
   const material = [typeName, formName].filter(Boolean).join(" · ");
+  // Words the card does not show in title or material: quote the description, else they are in the loading equipment.
+  const unseen = searchWords.filter((word) => !containsAllWords([word], [offer.title, material]));
+  const quote = unseen.length > 0 ? excerpt(offer.description, unseen) : null;
+  const hitLine = quote ? `${t.search.hitInDescription}: ${locale === "de" ? `„${quote}“` : `“${quote}”`}` : unseen.length > 0 ? t.search.hitInLoading : null;
   const collects = offer.deliveryTerms.some((term) => deliveryMode(term) === "collection");
   const delivers = offer.deliveryTerms.some((term) => deliveryMode(term) === "delivered");
   const handover = [collects && t.search.deliveryCollection, delivers && t.search.deliveryDelivered].filter(Boolean).join(" · ");
@@ -120,12 +141,17 @@ export function OfferCard({
           <div className="min-w-0">
             <Heading className={`leading-snug font-semibold text-balance break-words ${headingLevel === 4 ? "text-base" : "text-lg"}`}>
               <Link href={href ?? offerPath(offer.id)} className="rounded hover:underline">
-                {offer.title}
+                <Marked text={offer.title} words={searchWords} />
               </Link>
             </Heading>
             <p className="mt-0.5 text-[13px] text-muted">
-              {material || t.common.notStated} · <span translate="no" className="whitespace-nowrap">{offer.ref}</span>
+              {material ? <Marked text={material} words={searchWords} /> : t.common.notStated} · <span translate="no" className="whitespace-nowrap">{offer.ref}</span>
             </p>
+            {hitLine && (
+              <p className="mt-0.5 text-[13px] text-muted">
+                <Marked text={hitLine} words={searchWords} />
+              </p>
+            )}
           </div>
           <div className="flex flex-none flex-wrap items-center gap-1.5">
             {offer.urgent && offer.status === "active" && (

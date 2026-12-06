@@ -3,6 +3,7 @@
 // more than the list would show. Pure → tested on its own (saved-search.test.ts).
 import { deliveryMode } from "./delivery";
 import { coordinatesOf, distanceKm } from "./geo";
+import { containsAllWords, searchWords } from "./text-search";
 import type { DeliveryTerm } from "./listing";
 import type { Unit } from "./units";
 
@@ -21,6 +22,8 @@ export type SavedSearchFilters = {
   frequency?: string;
   delivery?: "collection" | "delivered";
   minQuantityKg?: number;
+  /** Free-text search term. */
+  q?: string;
 };
 
 /** The site that saved the search, as the search would see it. */
@@ -40,6 +43,8 @@ export type PublishedOffer = {
   deliveryTerms: DeliveryTerm[];
   quantity: number | null;
   unit: Unit | null;
+  /** Searchable texts: title, description and the "other" names of type, form and loading equipment. */
+  texts: (string | null)[];
 };
 
 /** true = the offer would appear in the list of this saved search. */
@@ -64,5 +69,6 @@ export function matchesSavedSearch(filters: SavedSearchFilters, searcher: Search
     if (offer.quantity === null || offer.unit?.dimension !== "mass") return false;
     if (offer.quantity * offer.unit.toBase < filters.minQuantityKg) return false;
   }
+  if (filters.q !== undefined && !containsAllWords(searchWords(filters.q), offer.texts)) return false;
   return true;
 }

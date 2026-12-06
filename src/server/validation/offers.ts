@@ -118,6 +118,9 @@ export const DELIVERY_FILTERS = ["collection", "delivered"] as const;
  * Filters of GET /api/offers, /offers and /map (L1-013, L1-014): the same parameters for the local and the wider
  * search, so widening keeps every filter.
  */
+/** Longest search term in characters. */
+export const MAX_SEARCH_TERM = 100;
+
 export const offerSearchQuery = z.object({
   scope: optionalParam(z.enum(SEARCH_SCOPES).default("park")),
   /** Explicit area when the own park is unknown (or to look into another park). */
@@ -136,6 +139,8 @@ export const offerSearchQuery = z.object({
   delivery: optionalParam(z.enum(DELIVERY_FILTERS).optional()),
   /** Minimum current stock in kg; listings in a unit that is not a mass cannot be compared and drop out. */
   minQuantityKg: optionalParam(z.coerce.number().positive().max(1e9).optional()),
+  /** Free-text search term (title, description, "other" names); white space collapsed, empty = not given. */
+  q: z.preprocess((value) => (typeof value === "string" ? value.replace(/\s+/gu, " ").trim() || undefined : value), line(MAX_SEARCH_TERM).optional()),
   sort: optionalParam(z.enum(SEARCH_SORTS).optional()),
   limit: optionalParam(z.coerce.number().int().min(1).max(100).default(50)),
 });

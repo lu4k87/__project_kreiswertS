@@ -1,4 +1,4 @@
-// One line that says what a saved search looks for, e.g. "Wider area 10 km · Plastics · PE · Film" (function no. 19).
+// One line that says what a saved search looks for, e.g. "“film” · Wider area 10 km · Plastics · PE" (function no. 19).
 // Used as the suggested name when saving and as the summary under Notifications.
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
@@ -17,6 +17,7 @@ export function describeFilters(filters: SavedSearchFilters, catalogue: Catalogu
   const type = find(catalogue.types, filters.typeId);
   const form = find(catalogue.forms, filters.formId);
   return [
+    filters.q && (locale === "de" ? `„${filters.q}“` : `“${filters.q}”`),
     area,
     category && nameOf(category, locale),
     type && nameOf(type, locale),

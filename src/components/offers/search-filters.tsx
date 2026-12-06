@@ -6,7 +6,7 @@ import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { nameOf, type Catalogue } from "@/server/domain/catalogue";
 import { FREQUENCIES, ORIGINS, RADIUS_STEPS_KM } from "@/server/domain/listing";
-import type { OfferSearchQuery } from "@/server/validation/offers";
+import { MAX_SEARCH_TERM, type OfferSearchQuery } from "@/server/validation/offers";
 import { DEMO } from "@/lib/demo";
 import { buttonPrimary, linkClass } from "@/components/ui/elements";
 import { Choice, Field, Select, TextInput } from "@/components/ui/form";
@@ -32,7 +32,7 @@ type Props = {
   /** The viewer's own park, if known: then "own park" needs no park choice. */
   hasOwnPark: boolean;
   /** "panel": a narrow column next to the content (map). "bar": full width above the results (offer list) – the
-   *  search area in the first row, the seven filters in the second. */
+   *  search term in the first row, the search area in the second, the seven filters in the third. */
   layout?: "panel" | "bar";
 };
 
@@ -56,6 +56,33 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
   return (
     <form key={searchParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-5 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgb(16_32_24/0.025)] sm:p-6" aria-label={s.filters}>
       {query.categoryId != null && <input type="hidden" name="categoryId" value={query.categoryId} />}
+      {group(
+        "filter-query",
+        s.query,
+        <>
+          <div className="relative">
+            <TextInput
+              id="q"
+              name="q"
+              type="search"
+              defaultValue={query.q ?? ""}
+              placeholder={s.queryPlaceholder}
+              maxLength={MAX_SEARCH_TERM}
+              autoComplete="off"
+              enterKeyHint="search"
+              aria-labelledby="filter-query"
+              hasHint
+              className="[&_input]:pl-10"
+            />
+            {/* after the field, so it is drawn on top of the field's background */}
+            <SearchIcon size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+          </div>
+          <p id="q-hint" className="text-[13px] leading-normal text-pretty text-muted">
+            {s.queryHint}
+          </p>
+        </>,
+      )}
+
       {group(
         "filter-scope",
         s.scope,
@@ -86,6 +113,7 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
             </Field>
           </div>
         </>,
+        true,
       )}
 
       {group(

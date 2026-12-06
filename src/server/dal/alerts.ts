@@ -169,6 +169,7 @@ export async function notifySavedSearches(record: OfferRecord): Promise<number> 
     deliveryTerms: record.deliveryOptions.map((option) => option.term),
     quantity: record.quantity,
     unit: findUnit(catalogue, record.unitKey),
+    texts: [record.title, record.description, record.typeOther, record.formOther, record.loadingEquipmentOther],
   };
   const matching = searches.filter((search) => {
     const filters = filtersOf(search.filters);

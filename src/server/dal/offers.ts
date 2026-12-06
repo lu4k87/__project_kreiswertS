@@ -39,6 +39,7 @@ import { DELIVERY_TERMS, type Comparator, type DeliveryTerm } from "../domain/li
 import { payerOf, storedAmount } from "../domain/price";
 import { offerProblems } from "../domain/publish";
 import { effectiveOfferStatus, expiryDate, type OfferDisplayStatus, type OfferStatus, type VerificationStatus } from "../domain/status";
+import { likePattern, searchWords } from "../domain/text-search";
 import { compareQuantityDesc } from "../domain/units";
 import type { OfferInput, OfferSearchQuery, OfferUpdate } from "../validation/offers";
 import { notifySavedSearches } from "./alerts";
@@ -236,6 +237,11 @@ export async function searchOffers(viewer: Viewer, query: OfferSearchQuery): Pro
             ),
         )
       : undefined,
+    // Free text: every word in the title, the description or one of the "other" names (rule: domain/text-search.ts)
+    ...searchWords(query.q).map(
+      (word) =>
+        sql`concat_ws(' ', ${offers.title}, ${offers.description}, ${offers.typeOther}, ${offers.formOther}, ${offers.loadingEquipmentOther}) ilike ${likePattern(word)}`,
+    ),
   );
 
   let cards = (await loadRecords(db, where, MAX_CANDIDATES)).map((record) => offerCard(record, origin, now));
