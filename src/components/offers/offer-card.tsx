@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
-import { nameOf } from "@/server/domain/catalogue";
+import { nameOf, withOtherName } from "@/server/domain/catalogue";
 import { deliveryMode } from "@/server/domain/delivery";
 import type { Origin } from "@/server/domain/listing";
 import type { OfferCard as OfferCardData } from "@/server/dal/offer-view";
@@ -50,7 +50,9 @@ export function OfferCard({
   const split = layout === "split";
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   const price = format.price(offer);
-  const material = [offer.type && nameOf(offer.type, locale), offer.form && nameOf(offer.form, locale)].filter(Boolean).join(" · ");
+  const typeName = offer.type ? withOtherName(nameOf(offer.type, locale), offer.type.key, offer.typeOther, t.common.other) : null;
+  const formName = offer.form ? withOtherName(nameOf(offer.form, locale), offer.form.key, offer.formOther, t.common.other) : null;
+  const material = [typeName, formName].filter(Boolean).join(" · ");
   const collects = offer.deliveryTerms.some((term) => deliveryMode(term) === "collection");
   const delivers = offer.deliveryTerms.some((term) => deliveryMode(term) === "delivered");
   const handover = [collects && t.search.deliveryCollection, delivers && t.search.deliveryDelivered].filter(Boolean).join(" · ");
@@ -172,11 +174,11 @@ export function OfferCard({
               </div>
               <div>
                 <dt className="text-muted">{t.detail.type}</dt>
-                <dd className="font-semibold">{offer.type ? nameOf(offer.type, locale) : t.common.notStated}</dd>
+                <dd className="font-semibold">{typeName ?? t.common.notStated}</dd>
               </div>
               <div>
                 <dt className="text-muted">{t.detail.form}</dt>
-                <dd className="font-semibold">{offer.form ? nameOf(offer.form, locale) : t.common.notStated}</dd>
+                <dd className="font-semibold">{formName ?? t.common.notStated}</dd>
               </div>
               <div>
                 <dt className="text-muted">{t.detail.origin}</dt>

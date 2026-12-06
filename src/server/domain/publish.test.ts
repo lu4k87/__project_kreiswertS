@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { offerProblems, type OfferFields } from "./publish";
-import { ALUMINIUM, HDPE, METALS, METAL_SHEET, PLASTICS, REGRIND, SHEET, testCatalogue } from "../testing/catalogue";
+import { ALUMINIUM, HDPE, METALS, METAL_SHEET, OTHER_FORM, OTHER_POLYMER, PLASTICS, REGRIND, SHEET, testCatalogue } from "../testing/catalogue";
 
 const TODAY = "2026-11-26";
 
@@ -11,6 +11,8 @@ const complete: OfferFields = {
   categoryId: PLASTICS,
   typeId: HDPE,
   formId: SHEET,
+  typeOther: null,
+  formOther: null,
   origin: "pre_consumer",
   legalStatus: "by_product",
   quantity: 300,
@@ -25,6 +27,8 @@ const complete: OfferFields = {
   priceUnitKey: null,
   deliveryOptions: [{ term: "exw", namedPlace: "Werk A, Kamp-Lintfort", customNote: null }],
   deliveryPricing: null,
+  loadingEquipment: null,
+  loadingEquipmentOther: null,
   evidenceStatus: "self_declared",
   attributes: {},
 };
@@ -133,5 +137,26 @@ describe("technical attributes inside an offer (L1-006)", () => {
 
   it("values of another form are rejected", () => {
     expect(draft({ formId: REGRIND, attributes: { thickness: { valueMin: 3, valueMax: 6, comparator: null, valueText: null } } })).toEqual(["attributes.thickness:NOT_APPLICABLE"]);
+  });
+});
+
+describe("\"other\" with a name (user 2026-12-06, Sonst:B)", () => {
+  it("an \"other\" type, form or loading equipment needs its name to be published, not to be drafted", () => {
+    const other = { typeId: OTHER_POLYMER, formId: OTHER_FORM, loadingEquipment: "other" };
+    expect(publish(other)).toEqual(["typeOther:REQUIRED", "formOther:REQUIRED", "loadingEquipmentOther:REQUIRED"]);
+    expect(draft(other)).toEqual([]);
+  });
+
+  it("with its name it can be published", () => {
+    expect(publish({ typeId: OTHER_POLYMER, typeOther: "PEEK", formId: OTHER_FORM, formOther: "Spritzguss-Anguss", loadingEquipment: "other", loadingEquipmentOther: "Hubwagen" })).toEqual([]);
+  });
+
+  it("NT: a name without \"other\" chosen is refused instead of being stored unseen", () => {
+    expect(draft({ typeOther: "PEEK", formOther: "Anguss", loadingEquipment: "forklift", loadingEquipmentOther: "Hubwagen" })).toEqual([
+      "typeOther:INVALID",
+      "formOther:INVALID",
+      "loadingEquipmentOther:INVALID",
+    ]);
+    expect(draft({ loadingEquipmentOther: "Hubwagen" })).toEqual(["loadingEquipmentOther:INVALID"]);
   });
 });

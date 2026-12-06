@@ -5,7 +5,7 @@
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { formatAttributeValue, isUnknown, type AttributeValue } from "@/server/domain/attributes";
-import { nameOf, type Catalogue } from "@/server/domain/catalogue";
+import { nameOf, withOtherName, type Catalogue } from "@/server/domain/catalogue";
 import { DELIVERY_TERMS, type Comparator } from "@/server/domain/listing";
 import { Facts } from "@/components/ui/elements";
 import { InfoIcon, MapPinIcon } from "@/components/ui/icons";
@@ -33,7 +33,9 @@ export function OfferLivePreview({ state, catalogue, site, t, locale, format }: 
   const category = catalogue.categories.find((candidate) => String(candidate.id) === state.categoryId);
   const type = catalogue.types.find((candidate) => String(candidate.id) === state.typeId);
   const form = catalogue.forms.find((candidate) => String(candidate.id) === state.formId);
-  const heading = state.title.trim() || [type && nameOf(type, locale), form && nameOf(form, locale)].filter(Boolean).join(" — ");
+  const typeName = type ? withOtherName(nameOf(type, locale), type.key, state.typeOther.trim(), t.common.other) : null;
+  const formName = form ? withOtherName(nameOf(form, locale), form.key, state.formOther.trim(), t.common.other) : null;
+  const heading = state.title.trim() || [typeName, formName].filter(Boolean).join(" — ");
   const price = format.price({ priceMode: state.priceMode || null, priceAmount: shown(state.priceAmount), priceUnitKey: state.priceUnitKey || null, vatBasis: state.vatBasis, payer: null });
   const terms = DELIVERY_TERMS.filter((term) => state.delivery[term].on);
 
@@ -97,8 +99,8 @@ export function OfferLivePreview({ state, catalogue, site, t, locale, format }: 
               layout="rail"
               rows={[
                 { label: t.detail.category, value: category ? nameOf(category, locale) : t.common.notStated },
-                { label: t.detail.type, value: type ? nameOf(type, locale) : t.common.notStated },
-                { label: t.detail.form, value: form ? nameOf(form, locale) : t.common.notStated },
+                { label: t.detail.type, value: typeName ?? t.common.notStated },
+                { label: t.detail.form, value: formName ?? t.common.notStated },
                 { label: f.deliveryOptions, value: terms.length > 0 ? terms.map((term) => (term === "custom" ? t.detail.byArrangement : term.toUpperCase())).join(", ") : t.common.notStated },
               ]}
             />

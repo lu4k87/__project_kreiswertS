@@ -308,6 +308,9 @@ export const offers = pgTable(
     categoryId: ref("category_id").references(() => materialCategories.id),
     typeId: ref("type_id").references(() => materialTypes.id),
     formId: ref("form_id").references(() => materialForms.id),
+    /** Name of the material type / form when "other" is chosen (user 2026-12-06, "Sonst:B"); NULL otherwise. */
+    typeOther: varchar("type_other", { length: 80 }),
+    formOther: varchar("form_other", { length: 80 }),
     origin: varchar("origin", { length: 20 }),
     legalStatus: varchar("legal_status", { length: 20 }),
     wasteCode: varchar("waste_code", { length: 20 }),
@@ -334,6 +337,7 @@ export const offers = pgTable(
     maxDeliveryDistanceKm: integer("max_delivery_distance_km"),
     packaging: varchar("packaging", { length: 20 }),
     loadingEquipment: varchar("loading_equipment", { length: 20 }),
+    loadingEquipmentOther: varchar("loading_equipment_other", { length: 80 }),
     // Evidence (L1-010): metadata only, no upload.
     evidenceStatus: varchar("evidence_status", { length: 20 }),
     datasheetAvailable: boolean("datasheet_available").notNull().default(false),
@@ -362,6 +366,7 @@ export const offers = pgTable(
     oneOf("offers_delivery_pricing_check", t.deliveryPricing, DELIVERY_PRICING),
     oneOf("offers_packaging_check", t.packaging, PACKAGING),
     oneOf("offers_loading_equipment_check", t.loadingEquipment, LOADING_EQUIPMENT),
+    check("offers_loading_equipment_other_check", sql`${t.loadingEquipmentOther} is null or ${t.loadingEquipment} = 'other'`),
     oneOf("offers_evidence_status_check", t.evidenceStatus, EVIDENCE_STATUSES),
     oneOf("offers_datasheet_access_check", t.datasheetAccess, DOCUMENT_ACCESS),
     oneOf("offers_sample_available_check", t.sampleAvailable, SAMPLE_AVAILABILITY),

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { incompatibleKeys, type AttributeValues } from "@/server/domain/attributes";
-import { nameOf, type AttributeDefinition, type Catalogue } from "@/server/domain/catalogue";
+import { MAX_OTHER_NAME, OTHER_KEY, nameOf, type AttributeDefinition, type Catalogue } from "@/server/domain/catalogue";
 import { applicableAttributes } from "@/server/domain/attributes";
 import { TERM_RULES, deliveryMode, termsOfGroup } from "@/server/domain/delivery";
 import {
@@ -48,7 +48,7 @@ type SectionKey = (typeof SECTIONS)[number];
 /** Which section a field belongs to – a problem opens its section so the field can take the focus. */
 function sectionOf(field: string): SectionKey {
   const name = field.split(".")[0];
-  if (["title", "description", "categoryId", "typeId", "formId"].includes(name)) return "material";
+  if (["title", "description", "categoryId", "typeId", "formId", "typeOther", "formOther"].includes(name)) return "material";
   if (["quantity", "unitKey", "minLot", "frequency", "recurrencePeriod", "recurrenceQuantity", "availableFrom", "collectionUntil", "validityDays"].includes(name)) return "quantity";
   if (name === "attributes") return "specs";
   if (["origin", "legalStatus", "wasteCode"].includes(name)) return "origin";
@@ -127,6 +127,13 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   const types = catalogue.types.filter((type) => String(type.categoryId) === state.categoryId);
   const forms = catalogue.forms.filter((form) => String(form.categoryId) === state.categoryId);
   const selectedForm = forms.find((form) => String(form.id) === state.formId) ?? null;
+  const selectedType = types.find((type) => String(type.id) === state.typeId) ?? null;
+  /** Name field under a list whose "other" entry is chosen (user 2026-12-06, "Sonst:B"). */
+  const otherField = (field: "typeOther" | "formOther" | "loadingEquipmentOther", label: string) => (
+    <Field id={field} label={label} required hint={f.otherHint.replace("{name}", state[field].trim() || "…")} error={error(field)}>
+      <TextInput id={field} name={field} value={state[field]} onChange={(event) => set(field, event.target.value)} maxLength={MAX_OTHER_NAME} autoComplete="off" hasHint error={errors[field]} />
+    </Field>
+  );
   const definitions = attributesOf(state, catalogue);
   const units = catalogue.units.filter((unit) => category?.unitKeys.includes(unit.key));
   const priceRule = state.priceMode ? amountRule(state.priceMode as PriceMode) : "none";
@@ -313,27 +320,34 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
                 ))}
               </Select>
             </Field>
+            {/* one column per list, so a name field stays under its own list */}
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field id="typeId" label={f.type} required error={error("typeId")}>
-                <Select id="typeId" name="typeId" value={state.typeId} onChange={(event) => set("typeId", event.target.value)} disabled={!category} error={errors.typeId}>
-                  <option value="">{f.choose}</option>
-                  {types.map((type) => (
-                    <option key={type.id} value={type.id}>
-                      {nameOf(type, locale)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field id="formId" label={f.form} required error={error("formId")}>
-                <Select id="formId" name="formId" value={state.formId} onChange={(event) => changeForm(event.target.value)} disabled={!category} error={errors.formId}>
-                  <option value="">{f.choose}</option>
-                  {forms.map((form) => (
-                    <option key={form.id} value={form.id}>
-                      {nameOf(form, locale)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+              <div className="grid min-w-0 content-start gap-5">
+                <Field id="typeId" label={f.type} required error={error("typeId")}>
+                  <Select id="typeId" name="typeId" value={state.typeId} onChange={(event) => set("typeId", event.target.value)} disabled={!category} error={errors.typeId}>
+                    <option value="">{f.choose}</option>
+                    {types.map((type) => (
+                      <option key={type.id} value={type.id}>
+                        {nameOf(type, locale)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {selectedType?.key === OTHER_KEY && otherField("typeOther", f.typeOther)}
+              </div>
+              <div className="grid min-w-0 content-start gap-5">
+                <Field id="formId" label={f.form} required error={error("formId")}>
+                  <Select id="formId" name="formId" value={state.formId} onChange={(event) => changeForm(event.target.value)} disabled={!category} error={errors.formId}>
+                    <option value="">{f.choose}</option>
+                    {forms.map((form) => (
+                      <option key={form.id} value={form.id}>
+                        {nameOf(form, locale)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {selectedForm?.key === OTHER_KEY && otherField("formOther", f.formOther)}
+              </div>
             </div>
             <Field id="description" label={f.description} required hint={f.descriptionHint} error={error("description")}>
               <TextArea id="description" name="description" value={state.description} onChange={(event) => set("description", event.target.value)} maxLength={2000} rows={4} hasHint error={errors.description} autoComplete="off" />
@@ -521,11 +535,14 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
                   {options(PACKAGING, t.labels.packaging)}
                 </Select>
               </Field>
-              <Field id="loadingEquipment" label={`${f.loadingEquipment} (${t.common.optional})`}>
-                <Select id="loadingEquipment" name="loadingEquipment" value={state.loadingEquipment} onChange={(event) => set("loadingEquipment", event.target.value)}>
-                  {options(LOADING_EQUIPMENT, t.labels.loadingEquipment)}
-                </Select>
-              </Field>
+              <div className="grid min-w-0 content-start gap-5">
+                <Field id="loadingEquipment" label={`${f.loadingEquipment} (${t.common.optional})`}>
+                  <Select id="loadingEquipment" name="loadingEquipment" value={state.loadingEquipment} onChange={(event) => set("loadingEquipment", event.target.value)}>
+                    {options(LOADING_EQUIPMENT, t.labels.loadingEquipment)}
+                  </Select>
+                </Field>
+                {state.loadingEquipment === OTHER_KEY && otherField("loadingEquipmentOther", f.loadingEquipmentOther)}
+              </div>
             </div>
             <p className="text-[13px] leading-normal text-muted">
               {f.collectionLocation}: {f.collectionAuto} ({site.name}, {site.city})

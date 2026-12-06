@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { applicableAttributes, formatAttributeValue, isUnknown } from "@/server/domain/attributes";
-import { nameOf, type Catalogue } from "@/server/domain/catalogue";
+import { nameOf, withOtherName, type Catalogue } from "@/server/domain/catalogue";
 import { RESPONSIBILITIES, TERM_RULES, isFormalTerm, type Party, type TermRules } from "@/server/domain/delivery";
 import type {
   Capability,
@@ -118,8 +118,8 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
             <Facts
               rows={[
                 { label: d.category, value: offer.category ? nameOf(offer.category, locale) : t.common.notStated },
-                { label: d.type, value: offer.type ? nameOf(offer.type, locale) : t.common.notStated },
-                { label: d.form, value: offer.form ? nameOf(offer.form, locale) : t.common.notStated },
+                { label: d.type, value: offer.type ? withOtherName(nameOf(offer.type, locale), offer.type.key, offer.typeOther, t.common.other) : t.common.notStated },
+                { label: d.form, value: offer.form ? withOtherName(nameOf(offer.form, locale), offer.form.key, offer.formOther, t.common.other) : t.common.notStated },
                 { label: d.origin, value: offer.origin ? (t.labels.origin[offer.origin as Origin] ?? offer.origin) : t.common.notStated },
                 { label: d.legalStatus, value: offer.legalStatus ? (t.labels.legalStatus[offer.legalStatus as LegalStatus] ?? offer.legalStatus) : t.common.notStated },
                 { label: d.wasteCode, value: offer.wasteCode },
@@ -157,7 +157,12 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
             <Facts
               rows={[
                 { label: d.packaging, value: offer.packaging ? (t.labels.packaging[offer.packaging as Packaging] ?? offer.packaging) : t.common.notStated },
-                { label: d.loadingEquipment, value: offer.loadingEquipment ? (t.labels.loadingEquipment[offer.loadingEquipment as LoadingEquipment] ?? offer.loadingEquipment) : t.common.notStated },
+                {
+                  label: d.loadingEquipment,
+                  value: offer.loadingEquipment
+                    ? withOtherName(t.labels.loadingEquipment[offer.loadingEquipment as LoadingEquipment] ?? offer.loadingEquipment, offer.loadingEquipment, offer.loadingEquipmentOther, t.common.other)
+                    : t.common.notStated,
+                },
                 { label: d.deliveryQuotation, value: offer.deliveryPricing ? (t.labels.deliveryPricing[offer.deliveryPricing as DeliveryPricing] ?? offer.deliveryPricing) : null },
                 { label: d.maxDistance, value: offer.maxDeliveryDistanceKm != null ? `${format.number.format(offer.maxDeliveryDistanceKm)} km` : null },
               ]}

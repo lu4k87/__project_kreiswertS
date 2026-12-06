@@ -38,7 +38,8 @@ export type DeliveryPricing = (typeof DELIVERY_PRICING)[number];
 export const PACKAGING = ["big_bags", "bales", "boxes", "pallets", "rolls", "loose", "other"] as const;
 export type Packaging = (typeof PACKAGING)[number];
 
-export const LOADING_EQUIPMENT = ["forklift", "ramp", "crane", "none"] as const;
+/** "other" asks for a name (loadingEquipmentOther, like the "other" entries of the material catalogue). */
+export const LOADING_EQUIPMENT = ["forklift", "ramp", "crane", "other", "none"] as const;
 export type LoadingEquipment = (typeof LOADING_EQUIPMENT)[number];
 
 export const EVIDENCE_STATUSES = ["self_declared", "documented", "tested", "unknown"] as const;

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { formatAttributeValue } from "@/server/domain/attributes";
-import { nameOf, type Catalogue } from "@/server/domain/catalogue";
+import { nameOf, withOtherName, type Catalogue } from "@/server/domain/catalogue";
 import type { Origin } from "@/server/domain/listing";
 import type { CriterionCheck } from "@/server/domain/matching";
 import type { MatchDetail } from "@/server/dal/matches";
@@ -49,9 +49,9 @@ export function MatchDetailView({ detail, catalogue, t, locale, format, back, tr
       case "category":
         return [label, request.category ? nameOf(request.category, locale) : t.common.notStated, offer.category ? nameOf(offer.category, locale) : t.common.unknown];
       case "type":
-        return [label, names(request.types, locale, t.common.notStated), offer.type ? nameOf(offer.type, locale) : t.common.unknown];
+        return [label, names(request.types, locale, t.common.notStated), offer.type ? withOtherName(nameOf(offer.type, locale), offer.type.key, offer.typeOther, t.common.other) : t.common.unknown];
       case "form":
-        return [label, names(request.forms, locale, t.common.notStated), offer.form ? nameOf(offer.form, locale) : t.common.unknown];
+        return [label, names(request.forms, locale, t.common.notStated), offer.form ? withOtherName(nameOf(offer.form, locale), offer.form.key, offer.formOther, t.common.other) : t.common.unknown];
       case "origin":
         return [label, originList(request.origins, t), offer.origin ? t.labels.origin[offer.origin as Origin] : t.common.unknown];
       case "quantity":

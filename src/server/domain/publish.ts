@@ -2,7 +2,7 @@
 // complete before it may be published. Needs the catalogue, no database → pure, tested, and shared with the form
 // so the browser shows the same problems the server would report.
 import { applicableAttributes, attributeProblems, type AttributeValues, type FieldProblem } from "./attributes";
-import type { Catalogue } from "./catalogue";
+import { OTHER_KEY, type Catalogue } from "./catalogue";
 import { isFormalTerm, deliveryMode } from "./delivery";
 import type { DeliveryTerm, Frequency, PriceMode } from "./listing";
 import { amountRule } from "./price";
@@ -14,6 +14,8 @@ export type OfferFields = {
   categoryId: number | null;
   typeId: number | null;
   formId: number | null;
+  typeOther: string | null;
+  formOther: string | null;
   origin: string | null;
   legalStatus: string | null;
   quantity: number | null;
@@ -28,6 +30,8 @@ export type OfferFields = {
   priceUnitKey: string | null;
   deliveryOptions: { term: DeliveryTerm; namedPlace: string | null; customNote: string | null }[];
   deliveryPricing: string | null;
+  loadingEquipment: string | null;
+  loadingEquipmentOther: string | null;
   evidenceStatus: string | null;
   attributes: AttributeValues;
 };
@@ -48,6 +52,13 @@ export function offerProblems(offer: OfferFields, catalogue: Catalogue, mode: Pu
     if (complete && (value == null || value === "")) add(field, "REQUIRED");
   };
 
+  /** "Other" chosen → its name is required to publish (user 2026-12-06, "Sonst:B"); a name without "other" is refused. */
+  const otherName = (field: keyof OfferFields, key: string | null | undefined, name: string | null) => {
+    if (key === OTHER_KEY) {
+      if (complete && !name) add(field, "REQUIRED");
+    } else if (name) add(field, "INVALID");
+  };
+
   required("description");
 
   // Material: category enabled, type and form belong to it (L1-005, L1-006).
@@ -62,6 +73,9 @@ export function offerProblems(offer: OfferFields, catalogue: Catalogue, mode: Pu
   if (category && !category.enabled && complete) add("categoryId", "CATEGORY_DISABLED");
   if (offer.typeId != null && (!type || type.categoryId !== offer.categoryId)) add("typeId", "INVALID_COMBINATION");
   if (offer.formId != null && (!form || form.categoryId !== offer.categoryId)) add("formId", "INVALID_COMBINATION");
+
+  otherName("typeOther", type?.key, offer.typeOther);
+  otherName("formOther", form?.key, offer.formOther);
 
   required("origin");
   required("legalStatus");
@@ -101,6 +115,8 @@ export function offerProblems(offer: OfferFields, catalogue: Catalogue, mode: Pu
   }
   const delivers = offer.deliveryOptions.some((option) => deliveryMode(option.term) === "delivered");
   if (complete && delivers && offer.deliveryPricing == null) add("deliveryPricing", "REQUIRED");
+
+  otherName("loadingEquipmentOther", offer.loadingEquipment, offer.loadingEquipmentOther);
 
   required("evidenceStatus");
 

@@ -46,6 +46,8 @@ export type OfferRecord = {
   category: MaterialRef;
   type: MaterialRef;
   form: MaterialRef;
+  typeOther: string | null;
+  formOther: string | null;
   origin: string | null;
   legalStatus: string | null;
   wasteCode: string | null;
@@ -69,6 +71,7 @@ export type OfferRecord = {
   maxDeliveryDistanceKm: number | null;
   packaging: string | null;
   loadingEquipment: string | null;
+  loadingEquipmentOther: string | null;
   evidenceStatus: string | null;
   datasheetAvailable: boolean;
   datasheetAccess: string;
@@ -94,6 +97,9 @@ export type OfferCard = {
   category: MaterialRef;
   type: MaterialRef;
   form: MaterialRef;
+  /** Name of the chosen "other" type / form, shown as "Other: <name>". */
+  typeOther: string | null;
+  formOther: string | null;
   origin: string | null;
   quantity: number | null;
   unitKey: string | null;
@@ -144,6 +150,7 @@ export type OfferDetail = OfferCard & {
   maxDeliveryDistanceKm: number | null;
   packaging: string | null;
   loadingEquipment: string | null;
+  loadingEquipmentOther: string | null;
   evidenceStatus: string | null;
   datasheetAvailable: boolean;
   datasheetAccess: string;
@@ -172,6 +179,8 @@ export function offerCard(record: OfferRecord, from: Coordinates | null, now: Da
     category: record.category,
     type: record.type,
     form: record.form,
+    typeOther: record.typeOther,
+    formOther: record.formOther,
     origin: record.origin,
     quantity: record.quantity,
     unitKey: record.unitKey,
@@ -230,6 +239,7 @@ export function offerDetail(record: OfferRecord, from: Coordinates | null, isOwn
     maxDeliveryDistanceKm: record.maxDeliveryDistanceKm,
     packaging: record.packaging,
     loadingEquipment: record.loadingEquipment,
+    loadingEquipmentOther: record.loadingEquipmentOther,
     evidenceStatus: record.evidenceStatus,
     datasheetAvailable: record.datasheetAvailable,
     datasheetAccess: record.datasheetAccess,

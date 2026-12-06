@@ -24,10 +24,14 @@ import {
   VAT_BASES,
 } from "../domain/listing";
 import { MAX_ATTRIBUTE_TEXT } from "../domain/attributes";
+import { MAX_OTHER_NAME } from "../domain/catalogue";
 import { HAS_LETTER_OR_DIGIT, decimal, idParam, isoDate, line, nullable, optionalParam, paragraph } from "./common";
 
 /** No category has anywhere near this many attributes; the limit keeps bodies and history snapshots small. */
 const MAX_ATTRIBUTES = 100;
+
+/** Name of a chosen "other" entry (material type, form, loading equipment). */
+const otherName = nullable(line(MAX_OTHER_NAME).regex(HAS_LETTER_OR_DIGIT));
 
 const positive = (decimals: number) => decimal(decimals).refine((value) => value > 0);
 
@@ -55,6 +59,8 @@ export const offerInput = z.object({
   categoryId: nullable(idParam),
   typeId: nullable(idParam),
   formId: nullable(idParam),
+  typeOther: otherName,
+  formOther: otherName,
   origin: nullable(z.enum(ORIGINS)),
   legalStatus: nullable(z.enum(LEGAL_STATUSES)),
   wasteCode: nullable(line(20)),
@@ -80,6 +86,7 @@ export const offerInput = z.object({
   maxDeliveryDistanceKm: nullable(z.number().int().min(1).max(2000)),
   packaging: nullable(z.enum(PACKAGING)),
   loadingEquipment: nullable(z.enum(LOADING_EQUIPMENT)),
+  loadingEquipmentOther: otherName,
   evidenceStatus: nullable(z.enum(EVIDENCE_STATUSES)),
   datasheetAvailable: z.boolean().default(false),
   datasheetAccess: z.enum(DOCUMENT_ACCESS).default("on_enquiry"),
