@@ -131,6 +131,19 @@ try {
     const signUp = await api("POST", "/api/auth/sign-up/email", { email: "new@kreiswerts.example", password: "Neu-Kreiswert-2026", name: "Neu" }, [403]);
     check(signUp.status === 403, `sign-up answered ${signUp.status}`);
   });
+  // Regression (2026-12-06): the logo clicked while the map was still drawing its entrance crashed the page.
+  await step("the logo leaves the regional map during its entrance without a crash", async () => {
+    // reached by a click like a visitor does: a full page load waits for the notice, by then the entrance is over
+    await open("/");
+    await page.locator("header a", { hasText: "Regional map" }).first().click();
+    await page.waitForURL(/\/regional-map$/);
+    await page.locator(".maplibregl-marker").first().waitFor({ timeout: 20_000 }); // drawn together with the entrance (≥ 700 ms)
+    const errors = problems.length;
+    await page.locator("header a[aria-label]").first().click();
+    await page.waitForURL(`${ORIGIN}${BASE}`, { timeout: 30_000 }).catch(() => page.waitForURL(`${ORIGIN}${BASE}/`, { timeout: 5_000 }));
+    await page.getByRole("link", { name: /Continue as a guest/ }).first().waitFor({ timeout: 15_000 });
+    check(problems.length === errors, `leaving the map logged: ${problems.slice(errors).join(" · ")}`);
+  });
   await step("login as site_a", async () => {
     await logIn("site_a", SITE_PASSWORD);
     await page.screenshot({ path: `${SHOTS}/2-dashboard.png` });

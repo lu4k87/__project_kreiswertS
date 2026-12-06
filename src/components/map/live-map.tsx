@@ -645,10 +645,13 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
     map.on("zoom", spread);
 
     return () => {
+      // Leaving the page runs effect 1's cleanup first: the map is removed then, and painting on it throws
+      // (found 2026-12-06: the logo clicked during the entrance crashed the page). Only a live map is drawn on.
+      const live = mapRef.current === map;
       if (reveal) {
         cancelAnimationFrame(reveal);
         revealEnd.current = 0;
-        finishReveal();
+        if (live) finishReveal();
       }
       map.off("zoom", spread);
       map.off("click", "kw-parks-fill", onParkClick);
@@ -656,7 +659,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       map.off("mouseleave", "kw-parks-fill", noPointer);
       map.off("mousemove", "kw-parks-fill", onParkMove);
       map.off("mouseleave", "kw-parks-fill", onParkLeave);
-      setHover(null);
+      if (live) setHover(null);
       parkPopup.remove();
     };
   }, [state, parks, markers, pathways, radius, router, t, interactive, region]);
