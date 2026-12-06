@@ -93,6 +93,7 @@ A new account registers in two steps (`/register`, then `/register/site`) and st
 - Pages and components fetch data only via functions from `src/server/dal/` (server components) or via `/api/*` (client components), never directly from `src/server/db/`.
 - Shared types: Zod schemas in `src/server/validation/` provide validation and the TypeScript type at once; the offer form in the browser checks with the same schemas and rules as the server.
 - Guide for building on it (fetching data, roles, DE/EN, styling, pages and endpoints) → [`docs/FRONTEND.md`](docs/FRONTEND.md).
+- Chat log: `python3 scripts/chat-log.py` writes every prompt from the Claude Code chats on this project with date and time into `CONTENT/chat-log.md` – local only (ignored by Git), rows are kept when Claude Code deletes old chats.
 - Architecture at a glance: layers, feature progress, components, request path, API, server functions, database, tools → [`docs/architecture.html`](docs/architecture.html) (German: [`docs/architecture.de.html`](docs/architecture.de.html), image: [`docs/architecture.png`](docs/architecture.png)); rebuild both after changes: `python3 scripts/architecture/make.py`.
 
 ## Pages
