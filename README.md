@@ -75,6 +75,8 @@ Online: <https://lu4k87.github.io/web_kreiswerts/app/>. `npm run demo:db && npm 
 
 Passwords: the sites share `DEMO_PASSWORD`, the administrator has its own `DEMO_ADMIN_PASSWORD` (each at least 12 characters with a digit and a capital letter). Put both into a file `.env.demo` next to `.env` – it is ignored by Git – to keep them across re-seeds; without them the seed generates random ones and prints them once. The four walkthroughs are described in `CONTENT/KreiswertS_User_Scenarios.pdf`.
 
+With `.env.demo` in place, `npm run dev` shows the demo logins on the login page as in the static demo: one click logs in. The passwords stay on the server (`POST /api/dev/demo-login`, `src/server/dev-demo.ts`). The list appears only in `next dev` listening on 127.0.0.1 alone; started without `-H`, with `-H 0.0.0.0` or as a build, it is off and the route answers 404.
+
 A new account registers in two steps (`/register`, then `/register/site`) and stays pending until `admin` verifies it under “Prüfung / Verification”. Password recovery works without a mail provider: the reset link is written to the server log.
 
 ## Who works where

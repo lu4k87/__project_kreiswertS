@@ -13,6 +13,7 @@ import { AuthBrandCard } from "@/components/auth/auth-brand-card";
 import { LoginForm } from "@/components/auth/login-form";
 import { DemoLogins } from "@/components/auth/demo-logins";
 import { DEMO_STATIC } from "@/lib/demo";
+import { devDemoPasswords } from "@/server/dev-demo";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 
 type Props = { searchParams: Promise<{ next?: string | string[] }> };
@@ -40,7 +41,8 @@ export default async function LoginPage({ searchParams }: Props) {
             {t.login.heading}
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed text-muted">{t.login.intro}</p>
-          {DEMO_STATIC && <DemoLogins locale={locale} next={next} />}
+          {/* static demo: public passwords in the page · `next dev`: passwords of .env.demo stay on the server */}
+          {(DEMO_STATIC || devDemoPasswords()) && <DemoLogins locale={locale} next={next} />}
           <LoginForm t={t.login} locale={locale} next={next} />
         </section>
       </main>
