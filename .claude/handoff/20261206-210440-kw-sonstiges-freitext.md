@@ -1,4 +1,5 @@
 [Claude] [KreiswertS] „Sonstiges“ + Pflichtfeld „Bitte benennen“
+übernommen von mk-dev-c7 am 2026-12-06 21:05
 Rückmeldung an: mk-dev-ac
 Kontext: Tester wünschen „Other/Sonstiges“ in den Dropdowns. Vorschau
   entschieden (User 2026-12-06): Variante Sonst:B. Archiv:
