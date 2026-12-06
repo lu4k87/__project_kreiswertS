@@ -1063,5 +1063,16 @@
 "– stored only as a picture the server drew anew (no metadata) · 422": "– gespeichert wird nur ein vom Server neu gerechnetes Bild (ohne Metadaten) · 422",
 "whoever may see the offer · owner always": "wer das Angebot sehen darf · Eigentümer immer",
 "the cover photo (WebP, re-encoded on upload) · 404 without a photo or without access": "das Titelbild (WebP, beim Hochladen neu gerechnet) · 404 ohne Foto oder ohne Zugriff",
-"one cover photo, re-encoded, goes with the offer": "ein Titelbild, neu gerechnet, wird mit dem Angebot gelöscht"
+"one cover photo, re-encoded, goes with the offer": "ein Titelbild, neu gerechnet, wird mit dem Angebot gelöscht",
+"Filters of list and map: scope, radius, search term, type, form, origin, frequency, delivery, minimum quantity": "Filter von Liste und Karte: Gebiet, Umkreis, Suchbegriff, Typ, Form, Herkunft, Verfügbarkeit, Übergabe, Mindestmenge",
+"Local park or radius with the same filters; search term: every word in title, description or an “other” name; only active offers of verified sites": "Eigenes Gewerbegebiet oder Umkreis mit denselben Filtern; Suchbegriff: jedes Wort in Titel, Beschreibung oder einem „Sonstiges“-Namen; nur aktive Angebote geprüfter Standorte",
+"local next dev on 127.0.0.1 only": "nur lokales next dev auf 127.0.0.1",
+"login (one of the demo logins)": "login (einer der Demo-Zugänge)",
+"session cookie – the passwords of": "Session-Cookie – die Passwörter aus",
+"stay on the server · 404 in every build and on a dev server reachable from the network": "bleiben auf dem Server · 404 in jedem Build und auf einem Dev-Server, der aus dem Netz erreichbar ist",
+"KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-12-06": "KreiswertS · Architektur · Level 1 + Level 2 vollständig · Stand 06.12.2026",
+"and the code as of 2026-12-06. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.": "und der Code mit Stand 06.12.2026. Level 1 und Level 2 sind vollständig gebaut, einschließlich Verträgen, simulierter Zahlung, Emissionsfaktoren mit Quelle und gemeinsamem Nutzen der Kette.",
+"as of 2026-12-06. Prototype with fictional demo data only. When the code changes, update this page.": "mit Stand 06.12.2026. Prototyp nur mit fiktiven Demo-Daten. Ändert sich der Code, diese Seite mit aktualisieren.",
+"59 live · 0 planned for the rest of Level 2 (docs/FEATURES.md) · 0 proposals.": "59 live · 0 geplant für den Rest von Level 2 (docs/FEATURES.md) · 0 Vorschläge.",
+"account": "Konto"
 }

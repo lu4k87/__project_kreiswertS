@@ -1029,7 +1029,7 @@ COMPONENTS = [
      "Checks every input before it reaches the database. One schema gives both the check and the TypeScript type.",
      ["src/server/validation/common.ts", "src/server/validation/offers.ts", "src/server/validation/sites.ts", "src/server/validation/registration.ts", "src/server/validation/requests.ts"],
      [("offerInput · offerUpdate", "Body of an offer; a draft needs only a title. Fields the server sets are dropped"),
-      ("offerSearchQuery", "Filters of list and map: scope, radius, type, form, origin, frequency, delivery, minimum quantity"),
+      ("offerSearchQuery", "Filters of list and map: scope, radius, search term, type, form, origin, frequency, delivery, minimum quantity"),
       ("siteRegistration · siteProfile", "Site step of the registration · what a site may change itself"),
       ("requestInput · requestSearchQuery · responseInput", "Body of a request, the search over requests, a response with an optional own offer"),
       ("line() · paragraph()", "Text without control or invisible characters – two names never look alike while being different")],
@@ -1039,7 +1039,7 @@ COMPONENTS = [
      "The only way to the data. Every function starts with the access rule and returns exactly the fields that viewer may see.",
      ["src/server/access.ts", "src/server/dal/offers.ts", "src/server/dal/offer-view.ts", "src/server/dal/sites.ts", "src/server/dal/enquiries.ts", "src/server/dal/map.ts", "src/server/dal/admin.ts", "src/server/dal/alerts.ts", "src/server/dal/assessments.ts", "src/server/dal/contracts.ts · payments.ts · chain.ts · journey.ts", "src/server/dal/requests.ts · request-view.ts", "src/server/dal/matches.ts"],
      [("requireSite · requireVerifiedSite · requireBrowse · requireAdmin", "Access rules as functions; a refusal becomes 401, 403 or 404"),
-      ("searchOffers(viewer, query)", "Local park or radius with the same filters; only active offers of verified sites"),
+      ("searchOffers(viewer, query)", "Local park or radius with the same filters; search term: every word in title, description or an “other” name; only active offers of verified sites"),
       ("createOffer · updateOffer · publishOffer · closeOffer", "Owner from the session; ownership in every write; revision check"),
       ("offerCard() · offerDetail() · publicMap()", "Allow-lists: what a member sees, what the public sees"),
       ("createEnquiry · respondToEnquiry", "Private between two sites; limits counted under a lock"),
@@ -1105,6 +1105,8 @@ API_GROUPS = [
         ("POST", "/api/auth/reset-password · /change-password", "c-auth", "everyone · account", "token + newPassword · currentPassword + newPassword",
          "password changed, other sessions ended", "live"),
         ("POST", "/api/auth/sign-out", "c-auth", "account", "–", "session deleted", "live"),
+        ("POST", "/api/dev/demo-login", "c-auth", "local next dev on 127.0.0.1 only", "login (one of the demo logins)",
+         "session cookie – the passwords of <code>.env.demo</code> stay on the server · 404 in every build and on a dev server reachable from the network", "live"),
         ("POST", "/api/registration/site", "c-dal", "account without a site", "industry, siteName, address, parkId?, contact, capabilities",
          "<code>{ siteId }</code> – site created as pending · 409 if the account already has one", "live"),
         ("GET · PUT", "/api/my/site", "c-dal", "own site", "profile: description, contact, capabilities, visibility",
@@ -1126,7 +1128,7 @@ API_GROUPS = [
     ]),
     ("2", "Discovery and contact", [
         ("GET", "/api/offers", "c-dal", "verified site · administrator",
-         "scope (park | radius), radiusKm, parkId?, typeId?, formId?, origin?, frequency?, delivery?, minQuantityKg?, sort?, limit?",
+         "scope (park | radius), radiusKm, parkId?, q?, typeId?, formId?, origin?, frequency?, delivery?, minQuantityKg?, sort?, limit?",
          "<code>{ scope, park, offers[], total, withoutLocation, needsArea }</code> – each offer with <code>distanceKm</code> (null = unknown) and <code>urgent</code>", "live"),
         ("GET", "/api/offers/[id]", "c-dal", "verified site · owner", "id",
          "full detail · <code>{ unavailable: true }</code> once closed or expired · 404 for another site’s draft", "live"),
@@ -1350,7 +1352,7 @@ def page():
              '<button type="button" data-theme-set="light" aria-pressed="true"><span aria-hidden="true">☀</span>Light</button>'
              '<button type="button" data-theme-set="dark" aria-pressed="false"><span aria-hidden="true">☾</span>Dark</button>'
              '</div></div></div><main class="wrap">')
-    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-11-28</p>'
+    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-12-06</p>'
              '<h1>How the platform works – and how to build on it</h1>'
              '<p class="lead">One Next.js project holds the pages and the API of the material marketplace: offers (Level 1), requests, matching, negotiations, exchanges, assessments, contracts and simulated payments (Level 2). Every request walks '
              'the same five stations on the server before it touches the database. This page shows the layers, the features, the request path, '
@@ -1399,7 +1401,7 @@ def page():
     # 2 features
     H.append('<section aria-labelledby="s2">' + h2("02", "grid", "Features and progress", "s2"))
     H.append('<p class="intro">Every feature of the platform and how far each layer is built. Source: <code>docs/FEATURES.md</code>, '
-             '<code>docs/FRONTEND.md</code> and the code as of 2026-11-28. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
+             '<code>docs/FRONTEND.md</code> and the code as of 2026-12-06. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
     H.append(feature_section() + '</section>')
 
     # 3 components
@@ -1552,7 +1554,7 @@ def page():
              '</ol>')
     H.append('</section>')
     H.append('<footer><p>Sources: <code>README.md</code>, <code>docs/FRONTEND.md</code>, <code>docs/FEATURES.md</code> and the code in '
-             '<code>src/</code> as of 2026-11-28. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
+             '<code>src/</code> as of 2026-12-06. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
     H.append('</main><script>(function(){var r=document.documentElement,b=document.querySelectorAll("[data-theme-set]");'
              'function s(t){if(t==="dark")r.dataset.theme="dark";else delete r.dataset.theme;'
              'b.forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.themeSet===t))});'
