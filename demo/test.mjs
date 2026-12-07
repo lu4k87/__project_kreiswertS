@@ -31,11 +31,11 @@ try {
   };
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   const settle = () => page.waitForLoadState("networkidle");
-  /** Full page load; the notice opens on every one of them and is closed again (Escape). */
+  /** Full page load; the notice opens only on the first one of a tab (and after a reset), then it is closed (Escape). */
   const open = async (route) => {
     const response = await page.goto(`${ORIGIN}${BASE}${route}`);
     await settle();
-    if (await page.locator("dialog[open]").waitFor({ timeout: 5_000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
+    if (await page.locator("dialog[open]").waitFor({ timeout: 1_500 }).then(() => true, () => false)) await page.keyboard.press("Escape");
     return response;
   };
   /** Calls the app's API like its client components do (site root, JSON, session cookie added by the worker). */
@@ -91,7 +91,7 @@ try {
     await page.screenshot({ path: `${SHOTS}/1-home.png` });
     return `title "${await page.title()}"`;
   });
-  await step("notice: first thing on every page load, light and in English, DE / EN switch, logins, (i) button", async () => {
+  await step("notice: first thing in a new tab, light and in English, DE / EN switch, logins, (i) button", async () => {
     const notice = page.locator("dialog[open]");
     await notice.waitFor({ timeout: 10_000 });
     check((await notice.innerText()).includes("static demo"), "the notice is not in English on the first visit");
@@ -104,9 +104,13 @@ try {
     await page.waitForFunction(() => document.querySelector("dialog[open]")?.textContent?.includes("statische Demo"), null, { timeout: 15_000 });
     check(await page.evaluate(() => /(?:^|;\s*)locale=de/.test(document.cookie)), "the switch in the notice did not store German");
     await notice.getByRole("button", { name: "Demo-App starten" }).click();
+    await page.reload(); // same tab: the notice stays closed
+    await settle();
+    check(!(await page.locator("dialog[open]").waitFor({ timeout: 3_000 }).then(() => true, () => false)), "the notice opened again in the same tab");
+    await page.evaluate(() => sessionStorage.clear()); // like a new tab
     await page.reload();
     await page.waitForFunction(() => document.querySelector("dialog[open]")?.textContent?.includes("This site is a static demo"), null, { timeout: 15_000 });
-    check(await page.evaluate(() => /(?:^|;\s*)locale=en/.test(document.cookie)), "the reload did not switch back to English");
+    check(await page.evaluate(() => /(?:^|;\s*)locale=en/.test(document.cookie)), "a new tab did not switch back to English");
     await page.keyboard.press("Escape");
     await openNotice();
     check(await page.evaluate(() => document.activeElement?.tagName === "H2"), "the focus is not on the title of the notice");
@@ -148,6 +152,15 @@ try {
     await logIn("site_a", SITE_PASSWORD);
     await page.screenshot({ path: `${SHOTS}/2-dashboard.png` });
     return `h1 "${await page.locator("h1").first().innerText()}"`;
+  });
+  // Tester report 2026-12-07: "Show offers" (a GET form → full load) brought the notice back over the results.
+  await step("“Show offers” reloads with the filters and the notice stays closed", async () => {
+    await open("/offers");
+    await Promise.all([page.waitForURL(/\/offers\?.*scope=/, { timeout: 30_000 }), page.getByRole("button", { name: "Show offers" }).click()]);
+    await settle();
+    check(!(await page.locator("dialog[open]").waitFor({ timeout: 3_000 }).then(() => true, () => false)), "the notice opened again over the results");
+    const heading = await page.getByRole("heading", { name: /^Offers in / }).first().innerText();
+    return `"${heading}"`;
   });
   for (const route of ["offers", "requests", "map", "companies", "my-offers", "my-requests", "matches", "negotiations", "exchanges", "impact", "notifications", "account"]) {
     await step(`page /${route}`, async () => {
