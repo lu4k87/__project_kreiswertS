@@ -600,6 +600,8 @@ h3{font-size:20px;line-height:1.25;margin:0;font-weight:650;text-wrap:balance}
 .ic{inline-size:28px;block-size:28px;flex:none;padding:6px;box-sizing:content-box;border-radius:8px;background:var(--mint);color:var(--ink)}
 section{margin-top:64px}
 section>p.intro{margin:0 0 24px;text-wrap:pretty}
+/* justified prose: long paragraphs in wide columns only; legends and code-heavy text (3+ code) stay ragged, narrow screens ragged (text-format §4) */
+@media (min-width:60em){:is(.lead,section>p.intro,figure>figcaption,.tfewer p,.comp>p):not(:has(code~code~code)){text-align:justify;hyphens:auto}}
 .stack{display:grid;grid-template-columns:1.15fr 1fr 1.25fr .95fr;gap:16px;margin-top:8px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0}
 .card .k{font:600 13px/1.4 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
@@ -637,6 +639,8 @@ p code,td code,li code,figcaption code{display:inline-block;max-inline-size:100%
 .tw::-webkit-scrollbar{height:6px}.tw::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:3px}
 table{border-collapse:collapse;width:100%;min-width:760px;font-size:15px;line-height:1.45}
 th,td{text-align:left;padding:10px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+/* long paths and names may break anywhere, so the table fits its frame instead of scrolling */
+.tw td{overflow-wrap:anywhere}
 th{font:600 13px/1.4 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--zone)}
 tr:last-child td{border-bottom:0}
 td.m{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;white-space:nowrap}
@@ -703,10 +707,10 @@ a{color:inherit;text-underline-offset:3px}
 .stlegend .s-later i{border-style:dashed}
 td.s-na{color:var(--muted)}
 table.fns{table-layout:fixed;min-width:880px}table.fns th:nth-child(1){width:27%}table.fns th:nth-child(2){width:25%}table.fns th:nth-child(3){width:30%}table.fns th:nth-child(4){width:18%}table.fns td.m{white-space:normal}.fnl{display:grid;gap:2px}.fnl span{overflow-wrap:anywhere}table.fns .chip{white-space:normal}table.fns .chip .nw{white-space:nowrap}
-table.fm{min-width:1040px}
+table.fm{min-width:880px;table-layout:fixed}table.fm th:nth-child(1){width:21%}table.fm th:nth-child(2),table.fm th:nth-child(3),table.fm th:nth-child(4){width:17%}table.fm th:nth-child(6){width:128px}table.fm .pcell{min-width:0}
 table.fm td{font-size:14px}
 table.fm td i{font-style:normal;margin-right:2px}
-table.fm td:first-child{min-width:230px}
+table.fm td:first-child{min-width:0}
 .fd{display:block;font-size:14px;color:var(--muted);margin-top:2px}
 tr.grp td{background:var(--zone);font-weight:700;font-size:15px}
 .gnum{display:inline-grid;place-items:center;inline-size:24px;block-size:24px;border-radius:5px;background:var(--ink);color:var(--canvas);font:700 13px/1 ui-monospace,monospace;margin-right:10px}
@@ -733,9 +737,9 @@ tr.grp td{background:var(--zone);font-weight:700;font-size:15px}
 .det li+li{margin-top:4px}
 .conv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px;align-items:start}
 .conv .card p{margin:0}.conv .card p+p{font-size:15px}
-table.api{min-width:1100px}
+table.api{min-width:760px;table-layout:fixed}table.api th:nth-child(1){width:29%}table.api th:nth-child(2){width:13%}table.api th:nth-child(3){width:18%}table.api th:nth-child(5){width:96px}
 table.api td{font-size:14px}
-table.api td.m{white-space:nowrap}table.api td:nth-child(2){min-width:130px}
+table.api td.m{white-space:normal}table.api .chip{white-space:normal}table.api td:nth-child(2){min-width:130px}
 table.api td{vertical-align:middle}table.api td:nth-child(4){min-width:280px}
 td.in{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px}
 .ast{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;padding:1px 8px;border-radius:4px;font-size:13.5px;font-weight:600;border:1px solid transparent}
@@ -1103,7 +1107,7 @@ API_GROUPS = [
          "list of own offers in every status · <code>{ id, revision }</code> of the new draft", "live"),
         ("GET · PUT · DELETE", "/api/my/offers/[id]", "c-dal", "owner", "offer fields + expectedRevision",
          "edit form data · 409 <code>STALE</code> with <code>currentRevision</code> · 422 with fields · delete only drafts", "live"),
-        ("PUT · DELETE", "/api/my/offers/[id]/photo", "c-dal", "owner", "data (base64 of a JPG, PNG or WebP ≤ 5 MB)",
+        ("PUT · DELETE", "/api/my/offers/[id]/photo", "c-dal", "owner", "data (base64 of a JPG, PNG or WebP ≤ 5 MB)",
          "<code>{ photo }</code> – stored only as a picture the server drew anew (no metadata) · 422 <code>PHOTO_TYPE</code> · <code>PHOTO_UNREADABLE</code>", "live"),
         ("POST", "/api/my/offers/[id]/publish · /renew", "c-dal", "owner, verified site", "expectedRevision?",
          "<code>{ id, revision, expiresAt }</code> · 422 lists what is missing · 403 <code>NOT_VERIFIED</code>", "live"),
