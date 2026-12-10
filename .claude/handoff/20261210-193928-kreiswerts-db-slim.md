@@ -1,4 +1,5 @@
 [Claude] [KreiswertS] Branch feature/db-slim nach main mergen
+übernommen von mk-dev-76 am 2026-12-10 19:40
 Rückmeldung an: mk-dev-60
 Kontext: Branch origin/feature/db-slim (25445cc, 3 Commits vom
   2026-12-02) verkleinert die Datenbank von 40 auf 30 Tabellen
