@@ -22,9 +22,11 @@ type Props = {
   back?: ReactNode;
   /** Owner actions, respond form or compatibility – placed in the side column. */
   aside?: ReactNode;
+  /** Full width below everything, e.g. the Publish button of an own draft once more (user 2026-12-10). */
+  footer?: ReactNode;
 };
 
-export function RequestDetailView({ request, catalogue, t, locale, format, back, aside }: Props) {
+export function RequestDetailView({ request, catalogue, t, locale, format, back, aside, footer }: Props) {
   const d = t.requestDetail;
   const criteria = Object.entries(request.criteria)
     .map(([key, criterion]) => ({
@@ -183,6 +185,7 @@ export function RequestDetailView({ request, catalogue, t, locale, format, back,
           </div>
         </div>
       </div>
+      {footer && <div className="mt-8">{footer}</div>}
     </>
   );
 }

@@ -279,7 +279,7 @@ async function main() {
     // publish and, at the same moment, a thinned-out edit aimed at the revision the publish will produce
     await Promise.all([b.post(`/api/my/offers/${draft}/publish`, {}), b.put(`/api/my/offers/${draft}`, { title: "Ausgedünnt", expectedRevision: 2 })]);
     const after = (await b.get(`/api/my/offers/${draft}`)).json;
-    if (after.status === "active" && (after.input.description === null || after.input.deliveryOptions.length === 0)) bypassed += 1;
+    if (after.status === "active" && (after.input.categoryId === null || after.input.deliveryOptions.length === 0)) bypassed += 1;
     if (after.status === "active") await b.post(`/api/my/offers/${draft}/close`, {});
     else await b.delete(`/api/my/offers/${draft}`);
   }

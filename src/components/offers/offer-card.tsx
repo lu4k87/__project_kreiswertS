@@ -12,7 +12,8 @@ import type { OfferCard as OfferCardData } from "@/server/dal/offer-view";
 import { Badge } from "@/components/ui/elements";
 import { ArrowRightIcon, BuildingIcon, CalendarIcon, MapPinIcon, RefreshIcon, TruckIcon } from "@/components/ui/icons";
 import { offerPath, sitePath } from "@/components/layout/links";
-import { MaterialPhoto } from "@/components/ui/material-photo";
+import { MaterialPhoto, materialPhotoSrc } from "@/components/ui/material-photo";
+import { PhotoViewer } from "@/components/ui/photo-viewer";
 import type { Formatters } from "./format";
 
 type Props = {
@@ -128,13 +129,25 @@ export function OfferCard({
         row ? "lg:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)] lg:items-start lg:gap-x-7" : ""
       }`}
     >
-      <MaterialPhoto
-        form={offer.form?.key}
-        category={offer.category?.key}
-        photo={offer.photo}
-        sizes={interactivePreview ? "(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" : "120px"}
-        className={`${interactivePreview ? "h-28 w-full" : "hidden h-[5.625rem] w-[7.5rem] sm:grid"} transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:transition-none`}
-      />
+      {/* a click on the picture shows it larger (user 2026-12-10) */}
+      <PhotoViewer
+        photos={(() => {
+          const src = materialPhotoSrc(offer.form?.key, offer.category?.key, offer.photo);
+          return src ? [{ src, caption: offer.photo ? t.detail.ownPhoto : t.detail.illustration }] : [];
+        })()}
+        title={offer.title}
+        label={`${t.common.enlargePhoto}: ${offer.title}`}
+        closeLabel={t.common.closeView}
+        className={interactivePreview ? "h-28 w-full overflow-hidden" : "hidden h-[5.625rem] w-[7.5rem] sm:block"}
+      >
+        <MaterialPhoto
+          form={offer.form?.key}
+          category={offer.category?.key}
+          photo={offer.photo}
+          sizes={interactivePreview ? "(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" : "120px"}
+          className="grid size-full transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:transition-none"
+        />
+      </PhotoViewer>
       {/* row: the three blocks below become columns of the article */}
       <div className={`grid min-w-0 gap-3 ${row ? "lg:contents" : split ? "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-x-7" : ""}`}>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">

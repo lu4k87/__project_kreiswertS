@@ -135,6 +135,13 @@ export const BuildingIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const XIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M18 6 6 18" />
+    <path d="m6 6 12 12" />
+  </Icon>
+);
+
 export const PlusIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M5 12h14" />

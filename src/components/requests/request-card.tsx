@@ -9,7 +9,8 @@ import type { ClosureReason } from "@/server/domain/listing";
 import type { RequestCard as RequestCardData } from "@/server/dal/request-view";
 import { Badge } from "@/components/ui/elements";
 import { BuildingIcon, CalendarIcon, LayersIcon, MapPinIcon, SearchIcon, TruckIcon } from "@/components/ui/icons";
-import { FormPhotos } from "@/components/ui/material-photo";
+import { FormPhotos, formPhotoSrcs } from "@/components/ui/material-photo";
+import { PhotoViewer } from "@/components/ui/photo-viewer";
 import { requestPath } from "@/components/layout/links";
 import type { Formatters } from "@/components/offers/format";
 import { deliveryList, maxPrice, names } from "./format-request";
@@ -44,12 +45,21 @@ export function RequestCard({ request, t, locale, format, catalogue, showDistanc
     <article className="group grid gap-4 rounded-2xl border border-line bg-surface p-4 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1 hover:border-highlight/50 hover:shadow-[0_16px_36px_rgb(16_32_24/0.12)] focus-within:-translate-y-1 focus-within:border-highlight/50 focus-within:shadow-[0_16px_36px_rgb(16_32_24/0.12)] motion-reduce:transition-none sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-5">
       {/* Pictures of all accepted forms with a "wanted" band (decision of 2026-11-28, preview Gesuch:B): same frame as
           the offer card, but the band says the material is sought, not available. */}
-      <FormPhotos forms={request.forms.map((form) => form.key)} category={request.category?.key} sizes="120px" className="hidden h-[5.625rem] w-[7.5rem] sm:grid">
-        <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-brand py-0.5 text-[13px] font-semibold text-white">
-          <SearchIcon size={13} strokeWidth={2.2} />
-          {c.wanted}
-        </span>
-      </FormPhotos>
+      {/* a click on the thumbnail shows the pictures larger (user 2026-12-10, "Material Request → thumbnail clickable") */}
+      <PhotoViewer
+        photos={formPhotoSrcs(request.forms.map((form) => form.key), request.category?.key).map((src) => ({ src, caption: t.common.formExample }))}
+        title={request.title}
+        label={`${t.common.enlargePhoto}: ${request.title}`}
+        closeLabel={t.common.closeView}
+        className="hidden h-[5.625rem] w-[7.5rem] sm:block"
+      >
+        <FormPhotos forms={request.forms.map((form) => form.key)} category={request.category?.key} sizes="120px" className="size-full">
+          <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-brand py-0.5 text-[13px] font-semibold text-white">
+            <SearchIcon size={13} strokeWidth={2.2} />
+            {c.wanted}
+          </span>
+        </FormPhotos>
+      </PhotoViewer>
       <div
         className={`grid min-w-0 gap-3 ${
           row ? "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_minmax(0,1.3fr)] lg:items-start lg:gap-x-7" : split ? "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-x-7" : ""

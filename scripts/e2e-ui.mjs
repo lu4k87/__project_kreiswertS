@@ -11,7 +11,7 @@
 //   export DATABASE_URL=postgres://…/kreiswerts_e2e  DEMO_PASSWORD=…  DEMO_ADMIN_PASSWORD=…  BETTER_AUTH_URL=http://localhost:3100
 //   npx drizzle-kit push --force && node scripts/seed.mjs --reset-demo
 //   npm run build && npx next start -H 127.0.0.1 -p 3100 > server.log 2>&1 &
-//   node scripts/e2e-ui.mjs --base http://localhost:3100 [--only header,offer-form,…]
+//   node scripts/e2e-ui.mjs --base http://localhost:3100 [--only header,photos,offer-form,…]
 //
 // Better Auth allows 3 login requests per 10 s for all clients together → one login per demo user and run, the
 // session is reused, and the script pauses after every third login.
@@ -311,6 +311,12 @@ async function formPage(browser, label, urlPath, form) {
   const cols = await childWidths(page, "nav[aria-labelledby=form-sections]");
   check("1440: columns 3 / 6 / 3", cols.length === 3 && near(cols[0], cols[2], 1) && near(cols[1], 2 * cols[0] + 24, 2), cols.join());
   check("first section is marked as current", (await links.nth(0).getAttribute("aria-current")) === "step" && (await links.nth(form.jump).getAttribute("aria-current")) === null);
+  // required sections first and open, the optional ones below and closed on a new form (user 2026-12-10)
+  if (urlPath.endsWith("/new")) {
+    const openState = await page.locator("form details").evaluateAll((sections) => sections.map((section) => section.open));
+    const expected = openState.map((_, index) => index < form.required);
+    check(`new form: the ${form.required} required sections open, the optional ones closed`, JSON.stringify(openState) === JSON.stringify(expected), JSON.stringify(openState));
+  }
   if (form.extra) await form.extra(page);
 
   // click: opens a closed section, scrolls to it once it is open (bug 2026-11-28: scrolled before it had opened),
@@ -395,9 +401,10 @@ async function previewFigures(page) {
 
 const OFFER_FORM = {
   count: 7,
+  required: 4,
   jump: 4,
-  closable: "section-pricing",
-  last: "section-evidence",
+  closable: "section-specs",
+  last: "section-extras",
   firstField: "#title",
   side: "aside[aria-labelledby=live-preview]",
   // "Wiederkehrende Menge · vierteljährlich" is the longest figure of the preview; a title makes the figures appear on the new form
@@ -411,10 +418,10 @@ const OFFER_FORM = {
 };
 
 const REQUEST_FORM = {
-  count: 5,
+  count: 6,
+  required: 2,
   jump: 3,
-  collapsible: false,
-  closable: "section-origin",
+  closable: "section-timing",
   last: "section-commercial",
   firstField: "#title",
   side: "aside[aria-labelledby=matching-explainer]",
@@ -603,7 +610,31 @@ async function registration(browser) {
   await guest.close();
 }
 
-const GROUPS = { header, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
+// ── Pictures open larger (user 2026-12-10: "click on the picture → preview window") ─────────────────────────────────
+async function photoViewer(browser) {
+  section("Pictures open larger in a dialog (/offers, /requests)");
+  const errors = [];
+  const ctx = await context(browser);
+  for (const urlPath of ["/offers", "/requests"]) {
+    const page = await open(ctx, urlPath, errors);
+    const button = page.getByRole("button", { name: /^Bild vergrößern: / }).first();
+    await button.click();
+    const dialog = page.locator("dialog[open]");
+    await page.waitForFunction(() => [...document.querySelectorAll("dialog[open] img")].every((img) => img.complete && img.naturalWidth > 0), null, { timeout: 5000 }).catch(() => {});
+    const loaded = await dialog.locator("img").evaluateAll((images) => images.map((image) => image.naturalWidth > 0));
+    check(`${urlPath}: a click on a thumbnail opens its picture in a dialog`, (await dialog.count()) === 1 && loaded.length > 0 && loaded.every(Boolean), JSON.stringify(loaded));
+    const shown = await dialog.locator("img").first().boundingBox();
+    check(`${urlPath}: the picture in the dialog is much larger than the 120 px thumbnail`, shown !== null && shown.width > 400, JSON.stringify(shown));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    check(`${urlPath}: Escape closes it, the focus is back on the thumbnail`, (await page.locator("dialog[open]").count()) === 0 && (await button.evaluate((element) => element === document.activeElement)));
+    await page.close();
+  }
+  check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
+  await ctx.close();
+}
+
+const GROUPS = { header, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {

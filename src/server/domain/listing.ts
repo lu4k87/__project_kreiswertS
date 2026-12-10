@@ -91,6 +91,11 @@ export const DEFAULT_RADIUS_KM = 25;
 export const DEFAULT_VALIDITY_DAYS = 30;
 export const MAX_VALIDITY_DAYS = 90;
 
+/** Upper limits of free input (user 2026-12-10, "unlimited input values … restrict this"): a price or price ceiling
+ *  of at most 100 000 € per unit, and dates at most two years ahead. Quantities: MAX_BASE_QUANTITY in units.ts. */
+export const MAX_PRICE_AMOUNT = 100_000;
+export const MAX_DAYS_AHEAD = 730;
+
 /** Listing reference shown to users and carried by enquiries, e.g. KW-000042. */
 export function listingRef(offerId: number): string {
   return `KW-${String(offerId).padStart(6, "0")}`;

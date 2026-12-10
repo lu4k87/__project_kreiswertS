@@ -61,7 +61,7 @@ describe("publishing an offer (L1-005)", () => {
       quantity: null, unitKey: null, frequency: null, availableFrom: null, collectionUntil: null, priceMode: null, deliveryOptions: [], evidenceStatus: null };
     expect(offerProblems(empty, testCatalogue, "draft", TODAY)).toEqual([]);
     expect(offerProblems(empty, testCatalogue, "publish", TODAY).map((p) => p.field)).toEqual(
-      expect.arrayContaining(["description", "categoryId", "typeId", "formId", "origin", "legalStatus", "quantity", "unitKey", "frequency", "availableFrom", "priceMode", "deliveryOptions", "evidenceStatus"]),
+      expect.arrayContaining(["categoryId", "typeId", "formId", "origin", "legalStatus", "quantity", "unitKey", "frequency", "availableFrom", "priceMode", "deliveryOptions", "evidenceStatus"]),
     );
   });
 
@@ -158,5 +158,30 @@ describe("\"other\" with a name (user 2026-12-06, Sonst:B)", () => {
       "loadingEquipmentOther:INVALID",
     ]);
     expect(draft({ loadingEquipmentOther: "Hubwagen" })).toEqual(["loadingEquipmentOther:INVALID"]);
+  });
+});
+
+describe("upper limits of free input (user 2026-12-10)", () => {
+  it("a quantity above 500 t is refused in a draft already – also as minimum lot or expected output", () => {
+    expect(draft({ quantity: 999_999 })).toEqual(["quantity:QUANTITY_TOO_LARGE"]);
+    expect(draft({ quantity: 500, unitKey: "t" })).toEqual([]);
+    expect(draft({ quantity: 501, unitKey: "t", minLot: 501 })).toEqual(["quantity:QUANTITY_TOO_LARGE", "minLot:QUANTITY_TOO_LARGE"]);
+    expect(draft({ frequency: "recurring", recurrencePeriod: "monthly", recurrenceQuantity: 600_000 })).toEqual(["recurrenceQuantity:QUANTITY_TOO_LARGE"]);
+  });
+
+  it("a price above 100 000 € per unit is refused", () => {
+    expect(draft({ priceMode: "fixed", priceAmount: 100_000, priceUnitKey: "t" })).toEqual([]);
+    expect(draft({ priceMode: "fixed", priceAmount: 100_000.01, priceUnitKey: "t" })).toEqual(["priceAmount:PRICE_TOO_HIGH"]);
+  });
+
+  it("dates more than two years ahead are refused", () => {
+    expect(draft({ availableFrom: "2028-11-25", collectionUntil: "2028-11-25" })).toEqual([]);
+    expect(draft({ availableFrom: "2028-11-26", collectionUntil: "9999-12-31" })).toEqual(["availableFrom:DATE_TOO_FAR", "collectionUntil:DATE_TOO_FAR"]);
+  });
+});
+
+describe("listing description (user 2026-12-10)", () => {
+  it("is optional: an offer without one can be published", () => {
+    expect(publish({ description: null })).toEqual([]);
   });
 });

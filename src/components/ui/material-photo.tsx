@@ -64,6 +64,21 @@ export function photoOfMaterial(form: string | null | undefined, category?: stri
   return FORM_PHOTOS[form ?? ""];
 }
 
+/** Address of the picture MaterialPhoto shows (own photo or example), null for the neutral tile – for PhotoViewer. */
+export function materialPhotoSrc(form: string | null | undefined, category?: string | null, own?: string | null): string | null {
+  if (own) return own;
+  const photo = photoOfMaterial(form, category);
+  return photo ? PHOTOS[photo].src : null;
+}
+
+/** The example pictures of up to three accepted forms (FormPhotos), without repeats. */
+function formPhotoKeys(forms: (string | null | undefined)[], category?: string | null): PhotoKey[] {
+  return [...new Set((forms.length > 0 ? forms : [null]).map((form) => photoOfMaterial(form, category)).filter((photo): photo is PhotoKey => Boolean(photo)))].slice(0, 3);
+}
+
+/** Addresses of the pictures FormPhotos shows – for PhotoViewer. */
+export const formPhotoSrcs = (forms: (string | null | undefined)[], category?: string | null): string[] => formPhotoKeys(forms, category).map((key) => PHOTOS[key].src);
+
 /**
  * Picture of an offer: its own cover photo (`photo`, a URL of the app) if it has one, otherwise the example picture of
  * its material form; forms without one get a neutral tile with an icon.
@@ -84,7 +99,7 @@ export function MaterialPhoto({ form, category, photo: own, sizes, className = "
 /** Several form pictures side by side in one frame (a request accepting more than one form); `children` overlays
  *  the frame, e.g. the "wanted" band. Forms without a picture are left out; none left → neutral tile. */
 export function FormPhotos({ forms, category, sizes, className = "", children }: { forms: (string | null | undefined)[]; category?: string | null; sizes: string; className?: string; children?: ReactNode }) {
-  const photos = [...new Set((forms.length > 0 ? forms : [null]).map((form) => photoOfMaterial(form, category)).filter((photo): photo is PhotoKey => Boolean(photo)))].slice(0, 3);
+  const photos = formPhotoKeys(forms, category);
   return (
     <span aria-hidden="true" className={`relative grid overflow-hidden rounded-xl bg-mint ${className}`} style={{ gridTemplateColumns: `repeat(${Math.max(photos.length, 1)}, minmax(0, 1fr))` }}>
       {photos.length === 0 && <PackageIcon size={28} className="flex-none place-self-center" />}

@@ -1,7 +1,8 @@
 "use client";
-// Create / edit a material offer (PG-08, wireframes "create offer"): numbered sections that open and close, technical
-// fields that follow category and form, a live preview next to the form on wide screens, "Save as draft" and
-// "Preview offer". The browser checks with the same schema and rules as the server – the server checks again.
+// Create / edit a material offer (PG-08, wireframes "create offer"): numbered sections that open and close – the four
+// with required fields first, the optional ones below under their own heading and closed on a new offer (user
+// 2026-12-10, "so schnell wie möglich ausfüllen") –, technical fields that follow category and form, a live preview
+// next to the form on wide screens, "Save as draft" and "Preview offer". The browser checks with the same schema and rules as the server – the server checks again.
 // The cover photo is chosen in the live preview and sent after the offer itself is saved (it needs the offer's id).
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -20,6 +21,7 @@ import {
   FREQUENCIES,
   LEGAL_STATUSES,
   LOADING_EQUIPMENT,
+  MAX_DAYS_AHEAD,
   MAX_VALIDITY_DAYS,
   ORIGINS,
   PACKAGING,
@@ -31,32 +33,34 @@ import {
   type PriceMode,
 } from "@/server/domain/listing";
 import { photoFileProblem } from "@/server/domain/photo";
+import { addDays } from "@/server/domain/dates";
 import { amountRule } from "@/server/domain/price";
 import type { OfferDisplayStatus } from "@/server/domain/status";
 import type { OfferInput } from "@/server/validation/offers";
 import { apiErrorText, apiRequest, fieldErrorText, problemsByField } from "@/lib/api-client";
 import { Badge, Notice, buttonPrimary, buttonSecondary, grid12 } from "@/components/ui/elements";
-import { FormSectionList, sectionId } from "@/components/ui/form-sections";
+import { FormSection, FormSectionList, OptionalPartHeading, sectionId } from "@/components/ui/form-sections";
 import { Choice, Field, FieldGroup, Select, TextArea, TextInput } from "@/components/ui/form";
-import { ChevronDownIcon } from "@/components/ui/icons";
 import { editOfferPath, previewOfferPath } from "@/components/layout/links";
 import { makeFormatters } from "./format";
 import { attributesOf, checkForm, emptyAttribute, fromInput, type AttributeState, type FormState } from "./offer-form-state";
 import { OfferLivePreview, type CoverPhotoState } from "./offer-live-preview";
 
-const SECTIONS = ["material", "quantity", "specs", "origin", "pricing", "delivery", "evidence"] as const;
-type SectionKey = (typeof SECTIONS)[number];
+/** Sections with required fields, then the optional ones. */
+const REQUIRED_SECTIONS = ["material", "quantity", "terms", "delivery"] as const;
+const OPTIONAL_SECTIONS = ["specs", "timing", "extras"] as const;
+type SectionKey = (typeof REQUIRED_SECTIONS)[number] | (typeof OPTIONAL_SECTIONS)[number];
 
 /** Which section a field belongs to – a problem opens its section so the field can take the focus. */
 function sectionOf(field: string): SectionKey {
   const name = field.split(".")[0];
-  if (["title", "description", "categoryId", "typeId", "formId", "typeOther", "formOther"].includes(name)) return "material";
-  if (["quantity", "unitKey", "minLot", "frequency", "recurrencePeriod", "recurrenceQuantity", "availableFrom", "collectionUntil", "validityDays"].includes(name)) return "quantity";
-  if (name === "attributes") return "specs";
-  if (["origin", "legalStatus", "wasteCode"].includes(name)) return "origin";
-  if (["priceMode", "priceAmount", "priceUnitKey", "vatBasis"].includes(name)) return "pricing";
-  if (["evidenceStatus", "datasheetAccess", "sampleAvailable"].includes(name)) return "evidence";
-  return "delivery";
+  if (["title", "categoryId", "typeId", "formId", "typeOther", "formOther"].includes(name)) return "material";
+  if (["quantity", "unitKey", "frequency", "recurrencePeriod", "availableFrom"].includes(name)) return "quantity";
+  if (["origin", "legalStatus", "evidenceStatus", "priceMode", "priceAmount", "priceUnitKey"].includes(name)) return "terms";
+  if (["deliveryOptions", "deliveryPricing"].includes(name)) return "delivery";
+  if (["description", "attributes"].includes(name)) return "specs";
+  if (["minLot", "recurrenceQuantity", "collectionUntil", "validityDays"].includes(name)) return "timing";
+  return "extras";
 }
 
 type Props = {
@@ -99,7 +103,8 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   const [busy, setBusy] = useState<"draft" | "preview" | null>(null);
   const [dirty, setDirty] = useState(false);
   const [photo, setPhoto] = useState<PhotoDraft>({ stored: storedPhoto, chosen: null, remove: false, error: null });
-  const [open, setOpen] = useState<Record<SectionKey, boolean>>({ material: true, quantity: true, specs: true, origin: mode === "edit", pricing: mode === "edit", delivery: mode === "edit", evidence: mode === "edit" });
+  // required sections open; the optional ones closed on a new offer, open when editing (they may hold values)
+  const [open, setOpen] = useState<Record<SectionKey, boolean>>({ material: true, quantity: true, terms: true, delivery: true, specs: mode === "edit", timing: mode === "edit", extras: mode === "edit" });
   const [focusErrors, setFocusErrors] = useState(0);
   /** The section the user is in: the one chosen in the list of sections or holding the focus. */
   const [current, setCurrent] = useState<SectionKey>("material");
@@ -203,6 +208,8 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   const definitions = attributesOf(state, catalogue);
   const units = catalogue.units.filter((unit) => category?.unitKeys.includes(unit.key));
   const priceRule = state.priceMode ? amountRule(state.priceMode as PriceMode) : "none";
+  /** Last day a date field accepts (MAX_DAYS_AHEAD, the same rule the server applies). */
+  const latestDay = addDays(today, MAX_DAYS_AHEAD);
   /** One accepted arrangement: checkbox plus the named place (formal term) or the description (custom). */
   const deliveryChoice = (term: DeliveryTerm) => {
     const entry = state.delivery[term];
@@ -333,35 +340,36 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   );
 
   const section = (key: SectionKey, number: number, title: string, children: ReactNode) => (
-    <details
-      id={sectionId(key)}
+    <FormSection
+      id={key}
+      number={number}
+      title={title}
       open={open[key]}
-      onToggle={(event) => {
-        const isOpen = event.currentTarget.open;
-        setOpen((current) => (current[key] === isOpen ? current : { ...current, [key]: isOpen }));
-      }}
-      onFocusCapture={() => setCurrent(key)}
-      className="group scroll-mt-6 rounded-2xl border border-line bg-surface"
+      onOpenChange={(isOpen) => setOpen((current) => ({ ...current, [key]: isOpen }))}
+      onFocus={() => setCurrent(key)}
     >
-      <summary className="flex list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
-        <h2 className="min-w-0 text-[1.375rem] leading-tight font-semibold tracking-[-0.01em] text-balance">
-          {number}. {title}
-        </h2>
-        <ChevronDownIcon size={20} className="transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
-      </summary>
-      <div className="grid gap-5 border-t border-line p-5 sm:p-6">{children}</div>
-    </details>
+      {children}
+    </FormSection>
   );
 
   // short names for the list of sections (the heading of the third one also names the chosen material form)
-  const sectionTitles: Record<SectionKey, string> = { material: f.material, quantity: f.quantitySection, specs: f.specs, origin: f.originSection, pricing: f.pricing, delivery: f.delivery, evidence: f.evidence };
+  const sectionTitles: Record<SectionKey, string> = { material: f.material, quantity: f.quantitySection, terms: f.termsSection, delivery: f.deliverySection, specs: f.specsSection, timing: f.timingSection, extras: f.extrasSection };
+  const sectionItems = (keys: readonly SectionKey[]) => keys.map((key) => ({ key, label: sectionTitles[key] }));
 
   return (
     // Layout "Form:A" (user, 2026-11-28) on the shared 12-column grid: from 1280 px the list of sections (3 columns),
     // the fields (6) and the live preview (3); from 1024 px fields (8) + preview (4) with the sections as a row
     // above; below that one column.
     <div className={grid12}>
-      <FormSectionList title={f.sections} items={SECTIONS.map((key) => ({ key, label: sectionTitles[key] }))} current={current} onGo={goTo} />
+      <FormSectionList
+        title={f.sections}
+        groups={[
+          { title: t.common.requiredPart, items: sectionItems(REQUIRED_SECTIONS) },
+          { title: t.common.optionalPart, items: sectionItems(OPTIONAL_SECTIONS) },
+        ]}
+        current={current}
+        onGo={goTo}
+      />
 
       <form
         ref={formRef}
@@ -422,9 +430,6 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
                 {selectedForm?.key === OTHER_KEY && otherField("formOther", f.formOther)}
               </div>
             </div>
-            <Field id="description" label={f.description} required hint={f.descriptionHint} error={error("description")}>
-              <TextArea id="description" name="description" value={state.description} onChange={(event) => set("description", event.target.value)} maxLength={2000} rows={4} hasHint error={errors.description} autoComplete="off" />
-            </Field>
           </>,
         )}
 
@@ -452,105 +457,49 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
                   {options(FREQUENCIES, t.labels.frequency)}
                 </Select>
               </Field>
-              <Field id="minLot" label={`${f.minLot} (${t.common.optional})`} error={error("minLot")}>
-                <TextInput id="minLot" name="minLot" inputMode="decimal" value={state.minLot} onChange={(event) => set("minLot", event.target.value)} autoComplete="off" error={errors.minLot} />
-              </Field>
-            </div>
-            {state.frequency === "recurring" && (
-              <div className="grid gap-5 rounded-xl bg-canvas p-4 sm:grid-cols-2">
+              {state.frequency === "recurring" && (
                 <Field id="recurrencePeriod" label={f.period} required error={error("recurrencePeriod")}>
                   <Select id="recurrencePeriod" name="recurrencePeriod" value={state.recurrencePeriod} onChange={(event) => set("recurrencePeriod", event.target.value)} error={errors.recurrencePeriod}>
                     {options(RECURRENCE_PERIODS, t.labels.period)}
                   </Select>
                 </Field>
-                <Field id="recurrenceQuantity" label={`${f.recurrenceQuantity} (${t.common.optional})`} error={error("recurrenceQuantity")}>
-                  <TextInput id="recurrenceQuantity" name="recurrenceQuantity" inputMode="decimal" value={state.recurrenceQuantity} onChange={(event) => set("recurrenceQuantity", event.target.value)} autoComplete="off" error={errors.recurrenceQuantity} />
-                </Field>
-                <p className="text-[13px] leading-normal text-pretty text-muted sm:col-span-2">{f.recurrenceHint}</p>
-              </div>
-            )}
-            <div className="grid gap-5 sm:grid-cols-3">
+              )}
               <Field id="availableFrom" label={f.availableFrom} required error={error("availableFrom")}>
-                <TextInput id="availableFrom" name="availableFrom" type="date" value={state.availableFrom} onChange={(event) => set("availableFrom", event.target.value)} error={errors.availableFrom} />
-              </Field>
-              <Field id="collectionUntil" label={`${f.collectionUntil} (${t.common.optional})`} hint={f.collectionUntilHint} error={error("collectionUntil")}>
-                <TextInput id="collectionUntil" name="collectionUntil" type="date" min={state.availableFrom || undefined} value={state.collectionUntil} onChange={(event) => set("collectionUntil", event.target.value)} hasHint error={errors.collectionUntil} />
-              </Field>
-              <Field id="validityDays" label={`${f.validity} (${f.validityDays})`} hint={f.validityHint} error={error("validityDays")}>
-                <TextInput id="validityDays" name="validityDays" type="number" inputMode="numeric" min={1} max={MAX_VALIDITY_DAYS} value={state.validityDays} onChange={(event) => set("validityDays", event.target.value)} hasHint error={errors.validityDays} />
+                <TextInput id="availableFrom" name="availableFrom" type="date" min={today} max={latestDay} value={state.availableFrom} onChange={(event) => set("availableFrom", event.target.value)} error={errors.availableFrom} />
               </Field>
             </div>
           </>,
         )}
 
         {section(
-          "specs",
+          "terms",
           3,
-          selectedForm ? `${f.specsFor} (${nameOf(selectedForm, locale)})` : f.specs,
-          definitions.length === 0 ? (
-            <p className="text-[15px] text-pretty">{f.specsChoose}</p>
-          ) : (
-            <>
-              <p className="text-[13px] leading-normal text-pretty text-muted">{f.specsHint}</p>
-              <div className="grid gap-5 sm:grid-cols-2">
-                {definitions.map((definition) => (
-                  <AttributeField
-                    key={definition.key}
-                    definition={definition}
-                    value={state.attributes[definition.key] ?? emptyAttribute}
-                    onChange={(change) => setAttribute(definition.key, change)}
-                    error={error(`attributes.${definition.key}`)}
-                    t={t}
-                    locale={locale}
-                  />
-                ))}
-              </div>
-            </>
-          ),
-        )}
-
-        {section(
-          "origin",
-          4,
-          f.originSection,
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field id="origin" label={f.origin} required error={error("origin")}>
-              <Select id="origin" name="origin" value={state.origin} onChange={(event) => set("origin", event.target.value)} error={errors.origin}>
-                {options(ORIGINS, t.labels.origin)}
-              </Select>
-            </Field>
-            <Field id="legalStatus" label={f.legalStatus} required hint={f.legalHint} error={error("legalStatus")}>
-              <Select id="legalStatus" name="legalStatus" value={state.legalStatus} onChange={(event) => set("legalStatus", event.target.value)} hasHint error={errors.legalStatus}>
-                {options(LEGAL_STATUSES, t.labels.legalStatus)}
-              </Select>
-            </Field>
-            <Field id="wasteCode" label={`${f.wasteCode} (${t.common.optional})`} hint={f.wasteCodeHint} error={error("wasteCode")}>
-              <TextInput id="wasteCode" name="wasteCode" value={state.wasteCode} onChange={(event) => set("wasteCode", event.target.value)} maxLength={20} autoComplete="off" spellCheck={false} hasHint error={errors.wasteCode} />
-            </Field>
-          </div>,
-        )}
-
-        {section(
-          "pricing",
-          5,
-          f.pricing,
+          f.termsSection,
           <>
             <div className="grid gap-5 sm:grid-cols-2">
+              <Field id="origin" label={f.origin} required error={error("origin")}>
+                <Select id="origin" name="origin" value={state.origin} onChange={(event) => set("origin", event.target.value)} error={errors.origin}>
+                  {options(ORIGINS, t.labels.origin)}
+                </Select>
+              </Field>
+              <Field id="legalStatus" label={f.legalStatus} required hint={f.legalHint} error={error("legalStatus")}>
+                <Select id="legalStatus" name="legalStatus" value={state.legalStatus} onChange={(event) => set("legalStatus", event.target.value)} hasHint error={errors.legalStatus}>
+                  {options(LEGAL_STATUSES, t.labels.legalStatus)}
+                </Select>
+              </Field>
+              <Field id="evidenceStatus" label={f.evidenceStatus} required hint={f.evidenceHint} error={error("evidenceStatus")}>
+                <Select id="evidenceStatus" name="evidenceStatus" value={state.evidenceStatus} onChange={(event) => set("evidenceStatus", event.target.value)} hasHint error={errors.evidenceStatus}>
+                  {options(EVIDENCE_STATUSES, t.labels.evidence)}
+                </Select>
+              </Field>
               <Field id="priceMode" label={f.priceMode} required error={error("priceMode")}>
                 <Select id="priceMode" name="priceMode" value={state.priceMode} onChange={(event) => set("priceMode", event.target.value)} error={errors.priceMode}>
                   {options(PRICE_MODES, t.labels.priceMode)}
                 </Select>
               </Field>
-              {priceRule !== "none" && (
-                <Field id="vatBasis" label={f.vatBasis}>
-                  <Select id="vatBasis" name="vatBasis" value={state.vatBasis} onChange={(event) => set("vatBasis", event.target.value)}>
-                    {options(VAT_BASES, t.labels.vatBasis, false)}
-                  </Select>
-                </Field>
-              )}
             </div>
             {priceRule !== "none" && (
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="grid gap-5 rounded-xl bg-canvas p-4 sm:grid-cols-2">
                 <Field
                   id="priceAmount"
                   label={`${state.priceMode === "paid_recovery" ? f.recoveryFee : f.priceAmount} (€)${priceRule === "optional" ? ` (${t.common.optional})` : ""}`}
@@ -560,7 +509,7 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
                 >
                   <TextInput id="priceAmount" name="priceAmount" inputMode="decimal" value={state.priceAmount} onChange={(event) => set("priceAmount", event.target.value)} autoComplete="off" hasHint={state.priceMode === "paid_recovery"} error={errors.priceAmount} />
                 </Field>
-                <Field id="priceUnitKey" label={f.priceUnit} error={error("priceUnitKey")}>
+                <Field id="priceUnitKey" label={f.priceUnit} required={priceRule === "required" || state.priceAmount.trim() !== ""} error={error("priceUnitKey")}>
                   <Select id="priceUnitKey" name="priceUnitKey" value={state.priceUnitKey} onChange={(event) => set("priceUnitKey", event.target.value)} disabled={!category} error={errors.priceUnitKey}>
                     <option value="">{f.choose}</option>
                     {units.map((unit) => (
@@ -578,8 +527,8 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
 
         {section(
           "delivery",
-          6,
-          f.delivery,
+          4,
+          f.deliverySection,
           <>
             <FieldGroup legend={`${f.deliveryOptions} *`} hint={f.deliveryHint} error={error("deliveryOptions")}>
               {(["any_mode", "sea"] as const).map((group) => (
@@ -590,18 +539,87 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
               ))}
               {deliveryChoice("custom")}
             </FieldGroup>
+            {delivers && (
+              <Field id="deliveryPricing" label={f.deliveryPricing} required error={error("deliveryPricing")} className="sm:max-w-[calc(50%-0.625rem)]">
+                <Select id="deliveryPricing" name="deliveryPricing" value={state.deliveryPricing} onChange={(event) => set("deliveryPricing", event.target.value)} error={errors.deliveryPricing}>
+                  {options(DELIVERY_PRICING, t.labels.deliveryPricing)}
+                </Select>
+              </Field>
+            )}
+            <p className="text-[13px] leading-normal text-muted">
+              {f.collectionLocation}: {f.collectionAuto} ({site.name}, {site.city})
+            </p>
+          </>,
+        )}
+
+        <OptionalPartHeading title={t.common.optionalPart} text={f.optionalPartText} />
+
+        {section(
+          "specs",
+          5,
+          f.specsSection,
+          <>
+            <Field id="description" label={`${f.description} (${t.common.optional})`} hint={f.descriptionHint} error={error("description")}>
+              <TextArea id="description" name="description" value={state.description} onChange={(event) => set("description", event.target.value)} maxLength={2000} rows={4} hasHint error={errors.description} autoComplete="off" />
+            </Field>
+            <h3 className="pt-2 text-[17px] leading-tight font-semibold text-balance">{selectedForm ? `${f.specsFor} (${nameOf(selectedForm, locale)})` : f.specs}</h3>
+            {definitions.length === 0 ? (
+              <p className="text-[15px] text-pretty">{f.specsChoose}</p>
+            ) : (
+              <>
+                <p className="text-[13px] leading-normal text-pretty text-muted">{f.specsHint}</p>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  {definitions.map((definition) => (
+                    <AttributeField
+                      key={definition.key}
+                      definition={definition}
+                      value={state.attributes[definition.key] ?? emptyAttribute}
+                      onChange={(change) => setAttribute(definition.key, change)}
+                      error={error(`attributes.${definition.key}`)}
+                      t={t}
+                      locale={locale}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </>,
+        )}
+
+        {section(
+          "timing",
+          6,
+          f.timingSection,
+          <>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field id="minLot" label={`${f.minLot} (${t.common.optional})`} error={error("minLot")}>
+                <TextInput id="minLot" name="minLot" inputMode="decimal" value={state.minLot} onChange={(event) => set("minLot", event.target.value)} autoComplete="off" error={errors.minLot} />
+              </Field>
+              {state.frequency === "recurring" && (
+                <Field id="recurrenceQuantity" label={`${f.recurrenceQuantity} (${t.common.optional})`} hint={f.recurrenceHint} error={error("recurrenceQuantity")}>
+                  <TextInput id="recurrenceQuantity" name="recurrenceQuantity" inputMode="decimal" value={state.recurrenceQuantity} onChange={(event) => set("recurrenceQuantity", event.target.value)} autoComplete="off" hasHint error={errors.recurrenceQuantity} />
+                </Field>
+              )}
+              <Field id="collectionUntil" label={`${f.collectionUntil} (${t.common.optional})`} hint={f.collectionUntilHint} error={error("collectionUntil")}>
+                <TextInput id="collectionUntil" name="collectionUntil" type="date" min={state.availableFrom || today} max={latestDay} value={state.collectionUntil} onChange={(event) => set("collectionUntil", event.target.value)} hasHint error={errors.collectionUntil} />
+              </Field>
+              <Field id="validityDays" label={`${f.validity} (${f.validityDays})`} hint={f.validityHint} error={error("validityDays")}>
+                <TextInput id="validityDays" name="validityDays" type="number" inputMode="numeric" min={1} max={MAX_VALIDITY_DAYS} value={state.validityDays} onChange={(event) => set("validityDays", event.target.value)} hasHint error={errors.validityDays} />
+              </Field>
+            </div>
+          </>,
+        )}
+
+        {section(
+          "extras",
+          7,
+          f.extrasSection,
+          <>
             <div className="grid gap-5 sm:grid-cols-2">
               {delivers && (
-                <>
-                  <Field id="deliveryPricing" label={f.deliveryPricing} required error={error("deliveryPricing")}>
-                    <Select id="deliveryPricing" name="deliveryPricing" value={state.deliveryPricing} onChange={(event) => set("deliveryPricing", event.target.value)} error={errors.deliveryPricing}>
-                      {options(DELIVERY_PRICING, t.labels.deliveryPricing)}
-                    </Select>
-                  </Field>
-                  <Field id="maxDeliveryDistanceKm" label={`${f.maxDistance} (km, ${t.common.optional})`} error={error("maxDeliveryDistanceKm")}>
-                    <TextInput id="maxDeliveryDistanceKm" name="maxDeliveryDistanceKm" inputMode="numeric" value={state.maxDeliveryDistanceKm} onChange={(event) => set("maxDeliveryDistanceKm", event.target.value)} autoComplete="off" error={errors.maxDeliveryDistanceKm} />
-                  </Field>
-                </>
+                <Field id="maxDeliveryDistanceKm" label={`${f.maxDistance} (km, ${t.common.optional})`} error={error("maxDeliveryDistanceKm")}>
+                  <TextInput id="maxDeliveryDistanceKm" name="maxDeliveryDistanceKm" inputMode="numeric" value={state.maxDeliveryDistanceKm} onChange={(event) => set("maxDeliveryDistanceKm", event.target.value)} autoComplete="off" error={errors.maxDeliveryDistanceKm} />
+                </Field>
               )}
               <Field id="packaging" label={`${f.packaging} (${t.common.optional})`}>
                 <Select id="packaging" name="packaging" value={state.packaging} onChange={(event) => set("packaging", event.target.value)}>
@@ -616,24 +634,16 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
                 </Field>
                 {state.loadingEquipment === OTHER_KEY && otherField("loadingEquipmentOther", f.loadingEquipmentOther)}
               </div>
-            </div>
-            <p className="text-[13px] leading-normal text-muted">
-              {f.collectionLocation}: {f.collectionAuto} ({site.name}, {site.city})
-            </p>
-          </>,
-        )}
-
-        {section(
-          "evidence",
-          7,
-          f.evidence,
-          <>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field id="evidenceStatus" label={f.evidenceStatus} required hint={f.evidenceHint} error={error("evidenceStatus")}>
-                <Select id="evidenceStatus" name="evidenceStatus" value={state.evidenceStatus} onChange={(event) => set("evidenceStatus", event.target.value)} hasHint error={errors.evidenceStatus}>
-                  {options(EVIDENCE_STATUSES, t.labels.evidence)}
-                </Select>
+              <Field id="wasteCode" label={`${f.wasteCode} (${t.common.optional})`} hint={f.wasteCodeHint} error={error("wasteCode")}>
+                <TextInput id="wasteCode" name="wasteCode" value={state.wasteCode} onChange={(event) => set("wasteCode", event.target.value)} maxLength={20} autoComplete="off" spellCheck={false} hasHint error={errors.wasteCode} />
               </Field>
+              {priceRule !== "none" && (
+                <Field id="vatBasis" label={f.vatBasis}>
+                  <Select id="vatBasis" name="vatBasis" value={state.vatBasis} onChange={(event) => set("vatBasis", event.target.value)}>
+                    {options(VAT_BASES, t.labels.vatBasis, false)}
+                  </Select>
+                </Field>
+              )}
               <Field id="sampleAvailable" label={f.sample}>
                 <Select id="sampleAvailable" name="sampleAvailable" value={state.sampleAvailable} onChange={(event) => set("sampleAvailable", event.target.value)}>
                   {options(SAMPLE_AVAILABILITY, t.labels.sample, false)}
