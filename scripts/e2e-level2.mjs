@@ -113,6 +113,11 @@ async function main() {
   const typeId = (key, category = plastics) => catalogue.types.find((type) => type.categoryId === category.id && type.key === key).id;
   const formId = (key, category = plastics) => catalogue.forms.find((form) => form.categoryId === category.id && form.key === key).id;
 
+  section("Stored lists (JSON columns, 2026-12-02)");
+  // regression: the seed once stored catalogue ids as text ("3") – search and matching then missed every demo request
+  const textIds = (await db.query("select count(*)::int as n from requests, jsonb_array_elements(type_ids || form_ids) as listed(value) where jsonb_typeof(listed.value) <> 'number'")).rows[0].n;
+  check("type and form ids of requests are stored as numbers", textIds === 0, `${textIds} non-numeric ids`);
+
   section("Guests (no access to Level 2)");
   for (const path of ["/api/my/impact", "/api/requests", "/api/requests/1", "/api/my/requests", "/api/my/responses", "/api/matches", "/api/matches/1/1", "/api/my/negotiations", "/api/my/negotiations/1", "/api/my/exchanges", "/api/my/exchanges/1"]) {
     check(`guest GET ${path} → 401`, (await guest.get(path)).status === 401);
@@ -206,7 +211,7 @@ async function main() {
   const current = (await c.get(`/api/my/requests/${requestId}`)).json;
   const edited = await c.put(`/api/my/requests/${requestId}`, { ...current.input, quantity: 600, expectedRevision: current.revision });
   check("an edited quantity is saved as a new revision (AT-L2-004)", edited.status === 200 && edited.json.revision === current.revision + 1);
-  const history = (await db.query("select revision, action, snapshot->>'quantity' as quantity from request_revisions where request_id = $1 order by revision", [requestId])).rows;
+  const history = (await db.query("select revision, action, snapshot->>'quantity' as quantity from history where entity = 'request' and entity_id = $1 order by revision", [requestId])).rows;
   check("… and stays identifiable in the history", history.some((row) => row.quantity === "400") && history.at(-1).quantity === "600" && history.at(-1).action === "updated");
   const kept = (await db.query("select request_revision from request_responses where id = $1", [ra.json.id])).rows[0].request_revision;
   check("an earlier response keeps the revision it answered (NT-L2-004)", kept === current.revision);
@@ -369,7 +374,7 @@ async function main() {
   const cancelled = await a.post(`/api/my/exchanges/${seededExchange.id}/cancel`, { expectedRevision: 1, reason: "Sammeltour fällt aus" });
   const cancelledRow = (await db.query("select status, received_quantity, completed_at from exchanges where id = $1", [seededExchange.id])).rows[0];
   check("cancellation does not record a delivery (AT-L2-011)", cancelled.status === 200 && cancelledRow.status === "cancelled" && cancelledRow.received_quantity === null && cancelledRow.completed_at === null, JSON.stringify(cancelledRow));
-  check("the history keeps every step", (await db.query("select string_agg(action, ',' order by revision) as steps from exchange_events where exchange_id = $1", [exchangeId])).rows[0].steps === "planned,updated,completed");
+  check("the history keeps every step", (await db.query("select string_agg(action, ',' order by revision) as steps from history where entity = 'exchange' and entity_id = $1", [exchangeId])).rows[0].steps === "planned,updated,completed");
   check("no real (non-simulated) exchange exists after the run", (await db.query("select count(*)::int as n from exchanges where not simulated")).rows[0].n === 0);
 
   section("Security review 2026-11-27 – closed listings stop agreement");
@@ -492,7 +497,7 @@ async function main() {
     const signedRow = (await db.query("select status, signed_at, offerer_signed_by_user_id, requester_signed_by_user_id from contracts where id = $1", [contractId])).rows[0];
     check("D signs – the contract is signed, who and when recorded", signedD.json?.status === "signed" && signedRow.signed_at && signedRow.offerer_signed_by_user_id && signedRow.requester_signed_by_user_id, JSON.stringify(signedRow));
     check("a signed contract can no longer be voided", (await b.post(`/api/my/contracts/${contractId}/void`, { expectedRevision: 3, reason: "zu spät" })).json?.reason === "CONTRACT_CLOSED");
-    check("the contract history keeps every step", (await db.query("select string_agg(action, ',' order by revision) as steps from contract_events where contract_id = $1", [contractId])).rows[0].steps === "created,signed,signed");
+    check("the contract history keeps every step", (await db.query("select string_agg(action, ',' order by revision) as steps from history where entity = 'contract' and entity_id = $1", [contractId])).rows[0].steps === "created,signed,signed");
   
     section("Level 2, part 4 – simulated payment");
     // 150 kg at €120/t = €18 to D; D owes B half of the €80 freight B organised = €40 → D pays B €22 net

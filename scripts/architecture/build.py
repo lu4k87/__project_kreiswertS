@@ -252,9 +252,7 @@ def database():
     b.append(path("M 600,344 V 288 Q 600,280 592,280 H 528", "db", "ah-db"))           # enquiries → sites
     b.append(label_left(610, 316, "FROM · TO", True))
     b.append(path("M 148,624 V 496", "db", "ah-db"))                                   # attribute_definitions → material_categories
-    b.append(path("M 412,624 V 592", "db", "ah-db"))                                   # offer_attribute_values → offers
-    b.append(path("M 296,700 H 264", "db", "ah-db"))                                   # offer_attribute_values → attribute_definitions
-    b.append(path("M 560,568 H 528", "db", "ah-db"))                                   # offer_delivery_options → offers
+    b.append(path("M 560,568 H 528", "db", "ah-db"))                                   # offer_photos → offers
     b.append(path("M 840,252 H 528", "auth", "ah-auth"))                               # auth_users → sites
     b.append(label(684, 240, "1 ACCOUNT : 1 SITE", True))
     b.append(path("M 1072,436 H 1084 Q 1092,436 1092,428 V 116 Q 1092,108 1084,108 H 1072", "auth", "ah-auth"))
@@ -268,19 +266,18 @@ def database():
     b.append(table(560, 64, 232, "industrial_parks", [("id", "PK"), ("slug", "UQ"), ("name · city", ""), ("latitude · longitude", ""),
                                                       ("radius_m · source_note", "")]))
     b.append(table(32, 344, 232, "material_categories", [("id", "PK"), ("key", "UQ"), ("name_en · name_de", ""), ("enabled", ""),
-                                                         ("+ material_types · _forms", "")]))
+                                                         ("unit_keys", "JSON"), ("+ material_types · _forms", "")]))
     b.append(table(296, 344, 232, "offers", [("id", "PK"), ("site_id", "FK"), ("status · revision", ""), ("title · description", ""),
                                             ("category_id · type_id", "FK"), ("form_id · unit_key", "FK"),
                                             ("quantity · min_lot", ""), ("price_mode · price_amount", ""),
-                                            ("expires_at · provenance", "")]))
+                                            ("expires_at · provenance", ""), ("delivery_options", "JSON"), ("attributes", "JSON")]))
     b.append(table(560, 344, 232, "enquiries", [("id", "PK"), ("offer_id", "FK"), ("from_site_id", "FK"), ("to_site_id", "FK"),
                                                ("topic · message", ""), ("response · responded_at", "")]))
-    b.append(table(560, 552, 232, "offer_delivery_options", [("offer_id · term", "PK"), ("named_place", ""),
-                                                            ("incoterms_version", ""), ("custom_note", "")]))
+    b.append(table(560, 552, 232, "offer_photos", [("offer_id", "PK"), ("data", "WebP"), ("stored_at", "")]))
     b.append(table(32, 624, 232, "attribute_definitions", [("id", "PK"), ("category_id", "FK"), ("key · data_type · unit", ""),
                                                           ("min_value · max_value", ""), ("forms · critical", "")]))
-    b.append(table(296, 624, 232, "offer_attribute_values", [("offer_id · attribute_id", "PK"), ("value_min · value_max", ""),
-                                                            ("comparator", ""), ("value_text", "")]))
+    b.append(table(296, 656, 232, "history  · all records", [("id", "PK"), ("entity · entity_id", ""), ("revision · action · status", ""),
+                                                            ("site_id · note · snapshot", "")]))
     b.append(table(840, 64, 232, "auth_users", [("id", "PK"), ("name", ""), ("email", "UQ"), ("username", "UQ"),
                                                 ("role", ""), ("site_id", "UQ"), ("company_name", ""), ("vat_id", ""),
                                                 ("material_interest", ""), ("created_at · updated_at", "")], True))
@@ -294,23 +291,19 @@ def database():
     b.append('<rect class="zone" x="16" y="816" width="1096" height="376" rx="10"/>')
     b.append(f'<rect class="sw c-db" x="32" y="832" width="14" height="14" rx="3"/><text class="zt" x="54" y="844">{e(rt)}</text>'
              f'<text class="zs" x="{round(54 + len(rt) * 9.5 + 16)}" y="844">schema.ts · Level 2, part 1 (2026-11-27)</text>')
-    for y in (904, 1008, 1112):
-        b.append(path(f"M 264,{y} H 296", "db", "ah-db"))                           # request_types / _forms / _revisions → requests
     b.append(path("M 560,904 H 528", "db", "ah-db"))                                   # request_responses → requests
-    b.append(path("M 840,1000 H 816 Q 808,1000 808,1008 V 1080 Q 808,1088 800,1088 H 528", "db", "ah-db"))  # request_criteria → requests
-    b.append(table(32, 864, 232, "request_types", [("request_id · type_id", "PK"), ("type_id → material_types", "")]))
-    b.append(table(32, 968, 232, "request_forms", [("request_id · form_id", "PK"), ("form_id → material_forms", "")]))
-    b.append(table(32, 1072, 232, "request_revisions", [("request_id · revision", "PK"), ("actor_user_id · action", ""), ("status · snapshot", "")]))
+    for i, t in enumerate(["LISTS ON THE ROW (JSON)", "type_ids · form_ids: catalogue ids,", "checked by requestProblems()", "criteria: by attribute key,",
+                           "required or preferred", "history: table history"]):
+        b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="32" y="{888 + 20 * i}">{e(t)}</text>')
     b.append(table(296, 864, 232, "requests", [("id", "PK"), ("site_id", "FK"), ("status · revision", ""), ("title · description", ""),
                                               ("category_id · unit_key", "FK"), ("origins · quantity · min_lot", ""),
                                               ("needed_from · needed_until", ""), ("frequency · max_price_amount", ""),
-                                              ("evidence_status · provenance", ""), ("closure_reason · expires_at", "")]))
+                                              ("evidence_status · provenance", ""), ("closure_reason · expires_at", ""),
+                                              ("type_ids · form_ids", "JSON"), ("criteria", "JSON")]))
     b.append(table(560, 864, 232, "request_responses", [("id", "PK"), ("request_id", "FK"), ("from_site_id", "FK"), ("to_site_id", "FK"),
                                                        ("offer_id · optional", "FK"), ("request_revision", ""), ("message · reply", "")]))
-    b.append(table(840, 864, 232, "request_criteria", [("request_id", "PK"), ("attribute_id", "PK"), ("kind: required | preferred", ""),
-                                                      ("value_min · value_max", ""), ("value_text", "")]))
     for i, t in enumerate(["MATCHES", "not stored – computed from", "the current request and offer", "on every call (matching.ts)"]):
-        b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="840" y="{1064 + 20 * i}">{e(t)}</text>')
+        b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="840" y="{888 + 20 * i}">{e(t)}</text>')
     # Level 2 negotiations and exchanges (own band below the requests)
     nt = tr("Negotiations and exchanges")
     b.append('<rect class="zone" x="16" y="1208" width="1096" height="304" rx="10"/>')
@@ -318,7 +311,6 @@ def database():
              f'<text class="zs" x="{round(54 + len(nt) * 9.5 + 16)}" y="1236">schema.ts · Level 2, part 2 (2026-11-27)</text>')
     b.append(path("M 264,1296 H 296", "db", "ah-db"))                                   # proposal_revisions → negotiations
     b.append(path("M 560,1296 H 528", "db", "ah-db"))                                   # exchanges → negotiations
-    b.append(path("M 840,1296 H 792", "db", "ah-db"))                                   # exchange_events → exchanges
     b.append(path("M 676,1456 V 1488 Q 676,1496 668,1496 H 156 Q 148,1496 148,1488 V 1456", "db", "ah-db"))  # exchanges → accepted revision
     b.append(table(32, 1256, 232, "proposal_revisions", [("negotiation_id · revision", "PK"), ("proposed_by_site_id", "FK"),
                                                          ("quantity · unit_key", ""), ("payment_direction · price_amount", ""),
@@ -330,20 +322,22 @@ def database():
     b.append(table(560, 1256, 232, "exchanges", [("id", "PK"), ("negotiation_id", "UQ"), ("accepted_revision", "FK"),
                                                 ("status · revision", ""), ("planned_date · plan_note", ""),
                                                 ("received_quantity · quality_result", ""), ("simulated", "")]))
-    b.append(table(840, 1256, 232, "exchange_events", [("exchange_id · revision", "PK"), ("site_id", "FK"), ("action · status", ""), ("snapshot", "")]))
-    for i, t in enumerate(["ONE OPEN NEGOTIATION", "per offer and requesting site", "(partial unique index)"]):
-        b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="840" y="{1408 + 20 * i}">{e(t)}</text>')
-    more = ["FURTHER TABLES", "units · category_units", "offer_revisions (history)", "site_verification_events", "demo_cases (A–E, simulated)"]
-    for i, t in enumerate(more):
-        cls = "lbl" if i == 0 else "q"
-        b.append(f'<text class="{cls}" x="560" y="{708 + 20 * i}">{e(t)}</text>')
+    for i, t in enumerate(["ONE OPEN NEGOTIATION", "per offer and requesting site", "(partial unique index)", "", "HISTORY",
+                           "every saved state of an exchange", "is a row in history"]):
+        if t:
+            b.append(f'<text class="{"lbl" if t.isupper() else "q"}" x="840" y="{1280 + 20 * i}">{e(t)}</text>')
+    more = [(680, "HISTORY"), (700, "one table for offers, requests,"), (720, "exchanges, contracts, site checks"),
+            (748, "FURTHER TABLES"), (768, "units"), (788, "demo_cases (A–E, simulated)")]
+    for y, t in more:
+        b.append(f'<text class="{"lbl" if t.isupper() else "q"}" x="560" y="{y}">{e(t)}</text>')
     return svg("database", W, H, "KreiswertS database: main relationships",
                "Entity diagram: a company has sites, a site belongs to an industrial park and owns offers; offers reference the "
-               "material catalogue and carry delivery options and attribute values; enquiries link an offer with the sending and the "
-               "receiving site; each login in auth_users belongs to exactly one site. A material request of a site lists accepted types, "
-               "forms and criteria, keeps its history and receives responses from other sites. A negotiation links an offer, the two "
-               "sites and optionally a request; its proposal revisions are only inserted; an exchange points at the accepted revision "
-               "and keeps its own history.",
+               "material catalogue and carry delivery options and attribute values as JSON lists on the row, a cover photo in offer_photos; "
+               "enquiries link an offer with the sending and the receiving site; each login in auth_users belongs to exactly one site. "
+               "A material request of a site keeps accepted types, forms and criteria as JSON lists and receives responses from other "
+               "sites. A negotiation links an offer, the two sites and optionally a request; its proposal revisions are only inserted; "
+               "an exchange points at the accepted revision. One table history keeps every saved state of offers, requests, exchanges, "
+               "contracts and site verifications.",
                "".join(b))
 
 
@@ -360,59 +354,49 @@ TABLE_GROUPS = [
         ("companies", "main", "one company, several sites (VAT ID)"),
         ("sites", "main", "physical site – the centre of the data"),
         ("industrial_parks", "ref", "parks with centre and radius"),
-        ("site_verification_events", "history", "who verified which site, and why"),
     ]),
-    ("Negotiations and exchanges", "c-db", [
-        ("negotiations", "main", "two sites negotiate one offer"),
+    ("History", "c-db", [
+        ("history", "history", "saved states of all records"),
         ("proposal_revisions", "history", "every proposal, insert only"),
-        ("exchanges", "main", "planned, completed or cancelled"),
-        ("exchange_events", "history", "every change of an exchange"),
-    ]),
-    ("Contracts and payments", "c-db", [
-        ("contracts", "main", "immutable snapshot, two signatures"),
-        ("contract_events", "history", "created, signed, voided"),
-        ("payments", "main", "simulated payment of an exchange"),
-        ("payment_events", "history", "every change with its source"),
-    ]),
-    ("Material catalogue", "c-db", [
-        ("material_categories", "ref", "e.g. plastics, metals, wood"),
-        ("material_types", "ref", "types within a category"),
-        ("material_forms", "ref", "e.g. bales, granulate, sheets"),
-        ("units", "ref", "units with conversion factor"),
-        ("category_units", "link", "units allowed per category"),
-        ("attribute_definitions", "ref", "technical attributes per category"),
-    ]),
-    ("Offers", "c-db", [
-        ("offers", "main", "material offer of a site"),
-        ("offer_delivery_options", "detail", "accepted terms: 11 Incoterms 2020 + custom"),
-        ("offer_attribute_values", "detail", "values of the technical attributes"),
-        ("offer_photos", "detail", "one cover photo, re-encoded, goes with the offer"),
-        ("offer_revisions", "history", "one snapshot per saved state"),
-        ("enquiries", "main", "private question about one offer"),
-        ("demo_cases", "demo", "illustrative cases A–E"),
-    ]),
-    ("Material requests", "c-db", [
-        ("requests", "main", "what a site needs"),
-        ("request_types", "link", "accepted material types"),
-        ("request_forms", "link", "accepted forms"),
-        ("request_criteria", "detail", "required or preferred values"),
-        ("request_revisions", "history", "one snapshot per saved state"),
-        ("request_responses", "main", "a supplier answers a request"),
+        ("payment_events", "history", "every payment change with its source"),
     ]),
     ("Assessments", "c-db", [
         ("assessments", "main", "private feasibility and CO₂e check"),
         ("impact_factors", "ref", "emission factors with version"),
         ("chain_consents", "main", "release for the combined benefit"),
     ]),
-    ("Saved searches", "c-db", [
+    ("Material catalogue", "c-db", [
+        ("material_categories", "ref", "e.g. plastics, metals – with units"),
+        ("material_types", "ref", "types within a category"),
+        ("material_forms", "ref", "e.g. bales, granulate, sheets"),
+        ("units", "ref", "units with conversion factor"),
+        ("attribute_definitions", "ref", "technical attributes per category"),
+    ]),
+    ("Offers", "c-db", [
+        ("offers", "main", "material offer of a site"),
+        ("offer_photos", "detail", "one cover photo, re-encoded, goes with the offer"),
+        ("enquiries", "main", "private question about one offer"),
         ("saved_searches", "main", "filters a site wants to keep"),
         ("notifications", "main", "a new offer matches a search"),
+        ("demo_cases", "demo", "illustrative cases A–E"),
     ]),
     ("Login (Better Auth)", "c-auth", [
         ("auth_users", "login", "one login, exactly one site"),
         ("auth_sessions", "login", "signed-in sessions"),
         ("auth_accounts", "login", "password hash per login"),
         ("auth_verifications", "login", "tokens for password reset"),
+    ]),
+    ("Material requests", "c-db", [
+        ("requests", "main", "what a site needs, with criteria"),
+        ("request_responses", "main", "a supplier answers a request"),
+    ]),
+    ("Negotiations and exchanges", "c-db", [
+        ("negotiations", "main", "two sites negotiate one offer"),
+        ("exchanges", "main", "planned, completed or cancelled"),
+    ]),
+    ("Contracts and payments", "c-db", [
+        ("contracts", "main", "immutable snapshot, two signatures"),
+        ("payments", "main", "simulated payment of an exchange"),
     ]),
 ]
 KIND_TAG = {"detail": "DETAIL", "link": "LINK", "history": "HISTORY", "ref": "REFERENCE", "demo": "DEMO"}
@@ -514,7 +498,7 @@ def status():
     b.append(state(X[0], 276, SW, "pending", "Profile + drafts only", "cc c-open"))
     b.append(state(X[1], 276, SW, "verified", "Full access", "done"))
     b.append(state(X[2], 276, SW, "declined", "Read only", "stop"))
-    b.append('<text class="q" x="868" y="296">A decision can be revised;</text><text class="q" x="868" y="316">every change is a row in</text><text class="q" x="868" y="336">site_verification_events.</text>')
+    b.append('<text class="q" x="868" y="296">A decision can be revised;</text><text class="q" x="868" y="316">every change is a row in</text><text class="q" x="868" y="336">the table history.</text>')
     b.append(heading(436, "Negotiation", "negotiations.status · revisions are only inserted"))
     b.append(step(0, 504, "ACCEPT"))
     b.append(path(f"M {mid[0]},476 V 460 Q {mid[0]},452 {mid[0] + 8},452 H {mid[2] - 8} Q {mid[2]},452 {mid[2]},460 V 476", "bad", "ah-bad"))
@@ -760,6 +744,7 @@ td.in{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px}
 .a-planned i,.ast.a-planned{background:var(--open-t);color:var(--open)}
 .a-proposed i,.ast.a-proposed{border:1px dashed var(--line-strong)}
 @media (max-width:900px){.comps,.conv,.comp.wide .fns{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi.wide{grid-column:1/-1}}
+@media (max-width:480px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* SVG roles */
 .bg{fill:var(--surface)}
 .zone{fill:var(--zone);stroke:var(--line);stroke-width:1}
@@ -845,7 +830,7 @@ FEATURE_GROUPS = [
         ("Log in, log out, password recovery", "Username or email; reset link valid 30 minutes, usable once",
          [("done", "auth_* tables"), ("done", "Better Auth + hooks"), ("done", "/api/auth/*"), ("done", "/login · /forgot-password")]),
         ("Site verification", "New sites are pending until the administrator decides",
-         [("done", "sites · site_verification_events"), ("done", "decideVerification()"), ("done", "/api/admin/sites"), ("done", "/admin/verification")]),
+         [("done", "sites · history"), ("done", "decideVerification()"), ("done", "/api/admin/sites"), ("done", "/admin/verification")]),
         ("Account settings", "Profile, contact, visibility, password",
          [("done", "sites"), ("done", "getMySite() · updateMySite()"), ("done", "GET · PUT /api/my/site"), ("done", "/account")]),
         ("German / English", "Language switch, all texts in both languages",
@@ -853,11 +838,11 @@ FEATURE_GROUPS = [
     ]),
     ("1", "Offers", "Level 1 · live", [
         ("Create, edit, preview, publish", "Draft first; publishing needs a verified site and a complete offer",
-         [("done", "offers · offer_delivery_options"), ("done", "offerProblems() · publishOffer()"), ("done", "/api/my/offers"), ("done", "/my-offers/new · …/preview")]),
+         [("done", "offers.delivery_options"), ("done", "offerProblems() · publishOffer()"), ("done", "/api/my/offers"), ("done", "/my-offers/new · …/preview")]),
         ("Technical attributes per material form", "Fields follow category → type → form; unknown stays unknown",
          [("done", "attribute_definitions · _values"), ("done", "applicableAttributes()"), ("done", "GET /api/catalogue"), ("done", "offer form")]),
         ("Lifecycle and history", "draft → active → closed; expiry after 30 days; stale edits rejected",
-         [("done", "offers.revision · offer_revisions"), ("done", "effectiveOfferStatus()"), ("done", "…/publish · /renew · /close"), ("done", "/my-offers")]),
+         [("done", "offers.revision · history"), ("done", "effectiveOfferStatus()"), ("done", "…/publish · /renew · /close"), ("done", "/my-offers")]),
         ("Dashboard", "Own offers, drafts and enquiries at a glance",
          [("done", "offers · enquiries"), ("done", "listMyOffers()"), ("done", "GET /api/my/offers"), ("done", "/dashboard")]),
     ]),
@@ -893,13 +878,13 @@ FEATURE_GROUPS = [
     ]),
     ("4", "Material requests and matching", "Level 2 · part 1 · live", [
         ("Publish a material request", "L2-001 · Accepted types and forms, origin, quantity, timing, criteria, price ceiling – no offer needed",
-         [("done", "requests · request_types · _forms · _criteria"), ("done", "requestProblems() · publishRequest()"), ("done", "/api/my/requests"), ("done", "/my-requests/new · /requests/[id]")]),
+         [("done", "requests.type_ids · form_ids · criteria"), ("done", "requestProblems() · publishRequest()"), ("done", "/api/my/requests"), ("done", "/my-requests/new · /requests/[id]")]),
         ("Browse open requests", "L2-002 · Own park first, then a wider area with the same filters",
          [("done", "requests · sites"), ("done", "searchRequests() · getRequest()"), ("done", "GET /api/requests"), ("done", "/requests · /requests/[id]")]),
         ("Respond to a request", "L2-003 · One response per site, optionally with an own active offer; the requester replies once",
          [("done", "request_responses"), ("done", "createResponse() · replyToResponse()"), ("done", "…/responses · …/reply"), ("done", "/requests/[id] · /my-requests")]),
         ("Manage own requests", "L2-004 · Edit with history and stale-edit check; close as fulfilled or withdrawn; renew",
-         [("done", "request_revisions"), ("done", "updateRequest() · closeRequest()"), ("done", "…/publish · /renew · /close"), ("done", "/my-requests")]),
+         [("done", "history (request)"), ("done", "updateRequest() · closeRequest()"), ("done", "…/publish · /renew · /close"), ("done", "/my-requests")]),
         ("Explained matching", "L2-005 · Request against offer, criterion by criterion: four results, no score",
          [("na", "computed, not stored"), ("done", "evaluateMatch() · getMatch()"), ("done", "GET /api/matches"), ("done", "/matches · comparison page")]),
         ("Requests on the industrial map", "L2-002 · Open requests of the same area and material filters as square markers",
@@ -913,7 +898,7 @@ FEATURE_GROUPS = [
         ("Accept, decline, withdraw", "D16 · Only the counterpart accepts the current revision; accepted terms are locked",
          [("done", "negotiations.status"), ("done", "acceptProposal() · endNegotiation()"), ("done", "…/accept · /decline · /withdraw"), ("done", "/negotiations/[id]")]),
         ("Exchanges", "L2-011 · Planned → completed or cancelled; the receiving site records quantity and quality",
-         [("done", "exchanges · exchange_events"), ("done", "planExchange() · completeExchange()"), ("done", "/api/my/exchanges"), ("done", "/exchanges · /exchanges/[id]")]),
+         [("done", "exchanges · history"), ("done", "planExchange() · completeExchange()"), ("done", "/api/my/exchanges"), ("done", "/exchanges · /exchanges/[id]")]),
     ]),
     ("6", "Feasibility and impact", "Level 2 · part 3 · live", [
         ("Economic feasibility", "L2-007 · Delivered cost and net proceeds with shared freight, own costs, baseline, break-even",
@@ -925,7 +910,7 @@ FEATURE_GROUPS = [
     ]),
     ("7", "Contract, payment, chain benefit", "Level 2 · part 4 · live", [
         ("Contract", "L2-012 · Frozen snapshot of the accepted revision with a SHA-256 fingerprint; both sites sign, execution derived",
-         [("done", "contracts · contract_events"), ("done", "createContract() · signContract() · contractExecution()"), ("done", "…/contract · /api/my/contracts/[id]/sign · /void"), ("done", "/contracts/[id]")]),
+         [("done", "contracts · history"), ("done", "createContract() · signContract() · contractExecution()"), ("done", "…/contract · /api/my/contracts/[id]/sign · /void"), ("done", "/contracts/[id]")]),
         ("Simulated payment", "L2-013 · Amount from the signed terms; pending → authorised → captured / refunded; signed provider confirmation",
          [("done", "payments · payment_events"), ("done", "createPayment() · handleProviderEvent() · SimulatedProvider"), ("done", "…/payments · /api/my/payments/[id]/… · /api/payments/webhook"), ("done", "/exchanges/[id]")]),
         ("Sourced emission factors", "D18 · UBA, IPCC and Plastics Europe values with document link; the rest stay example values",
@@ -1352,7 +1337,7 @@ def page():
              '<button type="button" data-theme-set="light" aria-pressed="true"><span aria-hidden="true">☀</span>Light</button>'
              '<button type="button" data-theme-set="dark" aria-pressed="false"><span aria-hidden="true">☾</span>Dark</button>'
              '</div></div></div><main class="wrap">')
-    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-12-06</p>'
+    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-12-10</p>'
              '<h1>How the platform works – and how to build on it</h1>'
              '<p class="lead">One Next.js project holds the pages and the API of the material marketplace: offers (Level 1), requests, matching, negotiations, exchanges, assessments, contracts and simulated payments (Level 2). Every request walks '
              'the same five stations on the server before it touches the database. This page shows the layers, the features, the request path, '
@@ -1401,7 +1386,7 @@ def page():
     # 2 features
     H.append('<section aria-labelledby="s2">' + h2("02", "grid", "Features and progress", "s2"))
     H.append('<p class="intro">Every feature of the platform and how far each layer is built. Source: <code>docs/FEATURES.md</code>, '
-             '<code>docs/FRONTEND.md</code> and the code as of 2026-12-06. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
+             '<code>docs/FRONTEND.md</code> and the code as of 2026-12-10. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
     H.append(feature_section() + '</section>')
 
     # 3 components
@@ -1465,16 +1450,18 @@ def page():
     k = kind_counts()
     total, auth = sum(k.values()), k.get("login", 0)
     H.append('<p class="intro">' + L(
-        f"{total - auth} platform tables plus {auth} login tables. Many of them are small on purpose: history, catalogue and "
-        "link tables keep every change traceable and let the database itself check what is allowed. "
+        f"{total - auth} platform tables plus {auth} login tables (2026-12-02: 39 → 30). Lists that belong to one record "
+        "(delivery options, attribute values, accepted types, forms and criteria, permitted units) are JSON columns on that row; "
+        "one table <code>history</code> keeps every saved state of offers, requests, exchanges, contracts and site checks. "
         "A physical site (<code>sites</code>) is the centre of the data.",
-        f"{total - auth} Plattform-Tabellen plus {auth} Anmelde-Tabellen. Viele davon sind bewusst klein: Verlaufs-, Katalog- und "
-        "Zuordnungs-Tabellen halten jede Änderung nachvollziehbar und lassen die Datenbank selbst prüfen, was erlaubt ist. "
-        "Ein physischer Standort (<code>sites</code>) ist der Mittelpunkt der Daten.") + '</p>')
+        f"{total - auth} Plattform-Tabellen plus {auth} Anmelde-Tabellen (2026-12-02: 39 → 30). Listen, die zu einem Datensatz "
+        "gehören (Lieferoptionen, Attributwerte, akzeptierte Typen, Formen und Kriterien, erlaubte Einheiten), sind JSON-Spalten "
+        "an dieser Zeile; eine Tabelle <code>history</code> hält jeden gespeicherten Stand von Angeboten, Gesuchen, Austauschen, "
+        "Verträgen und Standort-Prüfungen. Ein physischer Standort (<code>sites</code>) ist der Mittelpunkt der Daten.") + '</p>')
     cards = [("main", "main records", "One table per thing the platform handles: site, offer, request, negotiation, contract, payment."),
              ("history", "history tables", "Every change stays traceable (X-04). Rows are only added, so contracts and payments stay provable."),
              ("ref", "reference tables", "Catalogue, units, parks and emission factors are data: a new material needs no new table."),
-             ("detail+link", "details and links", "Several values per record or allowed pairs; foreign keys keep them inside the catalogue (X-02)."),
+             ("detail+link", "detail tables", "Kept apart from the main row on purpose: the photo of an offer is only loaded when it is shown."),
              ("login", "login tables", "Required as they are by Better Auth, not designed by the project."),
              ("demo", "demo table", "The five illustrative cases A–E, always simulated.")]
     H.append('<div class="tkinds">' + "".join(
@@ -1554,7 +1541,7 @@ def page():
              '</ol>')
     H.append('</section>')
     H.append('<footer><p>Sources: <code>README.md</code>, <code>docs/FRONTEND.md</code>, <code>docs/FEATURES.md</code> and the code in '
-             '<code>src/</code> as of 2026-12-06. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
+             '<code>src/</code> as of 2026-12-10. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
     H.append('</main><script>(function(){var r=document.documentElement,b=document.querySelectorAll("[data-theme-set]");'
              'function s(t){if(t==="dark")r.dataset.theme="dark";else delete r.dataset.theme;'
              'b.forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.themeSet===t))});'

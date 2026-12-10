@@ -8,7 +8,7 @@ import { and, asc, count, desc, eq, inArray, ne, or } from "drizzle-orm";
 import { AccessError, requireCurrentRevision, requireSite, requireVerifiedSite, type Viewer } from "../access";
 import { db } from "../db/client";
 import { auth_users } from "../db/auth-schema";
-import { contractEvents, contracts, exchanges, offers, payments, proposalRevisions, requests } from "../db/schema";
+import { contracts, exchanges, history, offers, payments, proposalRevisions, requests } from "../db/schema";
 import { findUnit, type Catalogue } from "../domain/catalogue";
 import { canonicalJson, contractActions, contractExecution, contractRef, type ContractAction, type ContractStatus, type Execution } from "../domain/contract";
 import { listingRef, requestRef } from "../domain/listing";
@@ -111,7 +111,7 @@ export async function createContract(viewer: Viewer, negotiationId: number): Pro
         createdByUserId: userId,
       })
       .returning();
-    await tx.insert(contractEvents).values({ contractId: row.id, revision: 1, siteId: site.id, actorUserId: userId, action: "created", status: row.status });
+    await tx.insert(history).values({ entity: "contract", entityId: row.id, revision: 1, siteId: site.id, actorUserId: userId, action: "created", status: row.status });
     return { id: row.id, ref: contractRef(row.id) };
   });
 }
@@ -177,7 +177,7 @@ export async function getContract(viewer: Viewer, contractId: number): Promise<C
   const role: Party = row.offererSiteId === site.id ? "offerer" : "requester";
   const [catalogue, events, names, sites] = await Promise.all([
     getCatalogue(),
-    db.select().from(contractEvents).where(eq(contractEvents.contractId, row.id)).orderBy(asc(contractEvents.revision)),
+    db.select().from(history).where(and(eq(history.entity, "contract"), eq(history.entityId, row.id))).orderBy(asc(history.revision)),
     userNames([row.offererSignedByUserId, row.requesterSignedByUserId]),
     siteNamesOf([role === "offerer" ? row.requesterSiteId : row.offererSiteId]),
   ]);
@@ -205,7 +205,7 @@ export async function getContract(viewer: Viewer, contractId: number): Promise<C
     simulated: row.simulated,
     exchange,
     payment,
-    events: events.map((event) => ({ revision: event.revision, action: event.action, by: event.siteId === site.id ? ("you" as const) : ("other" as const), createdAt: event.createdAt.toISOString() })),
+    events: events.map((event) => ({ revision: event.revision ?? 0, action: event.action, by: event.siteId === site.id ? ("you" as const) : ("other" as const), createdAt: event.createdAt.toISOString() })),
     // a snapshot that no longer matches its hash can neither be signed nor voided – it is shown as damaged
     actions: site.status === "verified" && intact ? contractActions(status, ownSigned) : [],
   };
@@ -258,7 +258,7 @@ export async function signContract(viewer: Viewer, contractId: number, input: Co
       .where(and(eq(contracts.id, row.id), eq(contracts.revision, row.revision)))
       .returning({ id: contracts.id, revision: contracts.revision });
     if (!updated) throw new AccessError("CONFLICT", { reason: "STALE", currentRevision: row.revision });
-    await tx.insert(contractEvents).values({ contractId: row.id, revision: updated.revision, siteId: site.id, actorUserId: userId, action: "signed", status });
+    await tx.insert(history).values({ entity: "contract", entityId: row.id, revision: updated.revision, siteId: site.id, actorUserId: userId, action: "signed", status });
     return { id: row.id, status, revision: updated.revision };
   });
 }
@@ -275,7 +275,7 @@ export async function voidContract(viewer: Viewer, contractId: number, input: Co
       .where(and(eq(contracts.id, row.id), eq(contracts.revision, row.revision)))
       .returning({ revision: contracts.revision });
     if (!updated) throw new AccessError("CONFLICT", { reason: "STALE", currentRevision: row.revision });
-    await tx.insert(contractEvents).values({ contractId: row.id, revision: updated.revision, siteId: site.id, actorUserId: userId, action: "voided", status: "voided" });
+    await tx.insert(history).values({ entity: "contract", entityId: row.id, revision: updated.revision, siteId: site.id, actorUserId: userId, action: "voided", status: "voided" });
     return { id: row.id, status: "voided" as const };
   });
 }

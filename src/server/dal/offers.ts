@@ -2,7 +2,7 @@
 // Every function starts with the access rule (src/server/access.ts); the owner always comes from the session.
 // Station 5 – ORM: Drizzle turns the queries into parameterised SQL (no SQL injection risk).
 import "server-only";
-import { and, desc, eq, exists, gt, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, gt, ne, or, sql, type SQL } from "drizzle-orm";
 import {
   AccessError,
   RuleError,
@@ -22,20 +22,17 @@ import {
   materialCategories,
   materialForms,
   materialTypes,
-  offerAttributeValues,
-  offerDeliveryOptions,
+  history,
   offerPhotos,
-  offerRevisions,
   offers,
   sites,
   units,
-  attributeDefinitions,
 } from "../db/schema";
-import { isUnknown, type AttributeValues } from "../domain/attributes";
+import { isUnknown } from "../domain/attributes";
 import { calendarDay } from "../domain/dates";
 import { INCOTERMS_VERSION, deliveryMode, isFormalTerm } from "../domain/delivery";
 import { coordinatesOf } from "../domain/geo";
-import { DELIVERY_TERMS, type Comparator, type DeliveryTerm } from "../domain/listing";
+import { DELIVERY_TERMS, type DeliveryTerm } from "../domain/listing";
 import { payerOf, storedAmount } from "../domain/price";
 import { offerProblems } from "../domain/publish";
 import { effectiveOfferStatus, expiryDate, type OfferDisplayStatus, type OfferStatus, type VerificationStatus } from "../domain/status";
@@ -62,6 +59,9 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
 
 const today = () => calendarDay();
+
+/** Drafts per site (security review 2026-12-02: no unbounded storage per account). */
+const MAX_DRAFTS_PER_SITE = 50;
 
 // ── Loading ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -104,50 +104,20 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
     .limit(limit);
   if (rows.length === 0) return [];
 
-  const ids = rows.map((row) => row.offer.id);
-  const [options, values] = await Promise.all([
-    executor.select().from(offerDeliveryOptions).where(inArray(offerDeliveryOptions.offerId, ids)),
-    executor
-      .select({
-        offerId: offerAttributeValues.offerId,
-        key: attributeDefinitions.key,
-        valueMin: offerAttributeValues.valueMin,
-        valueMax: offerAttributeValues.valueMax,
-        comparator: offerAttributeValues.comparator,
-        valueText: offerAttributeValues.valueText,
-      })
-      .from(offerAttributeValues)
-      .innerJoin(attributeDefinitions, eq(offerAttributeValues.attributeId, attributeDefinitions.id))
-      .where(inArray(offerAttributeValues.offerId, ids)),
-  ]);
-
-  return rows.map(({ offer, category, type, form, site, companyName, parkName, photoStoredAt }) => {
-    const attributes: AttributeValues = {};
-    for (const value of values) {
-      if (value.offerId !== offer.id) continue;
-      attributes[value.key] = {
-        valueMin: value.valueMin,
-        valueMax: value.valueMax,
-        comparator: value.comparator as Comparator | null,
-        valueText: value.valueText,
-      };
-    }
-    return {
-      ...offer,
-      status: offer.status as OfferStatus,
-      category,
-      type,
-      form,
-      site: { ...site, companyName, parkName, verificationStatus: site.verificationStatus as VerificationStatus },
-      photoVersion: photoStoredAt?.getTime() ?? null,
-      deliveryOptions: options
-        .filter((option) => option.offerId === offer.id)
-        .map(({ term, namedPlace, incotermsVersion, customNote }) => ({ term: term as DeliveryTerm, namedPlace, incotermsVersion, customNote }))
-        // fixed ICC order (EXW … CIF), custom last – the same everywhere
-        .sort((a, b) => DELIVERY_TERMS.indexOf(a.term) - DELIVERY_TERMS.indexOf(b.term)),
-      attributes,
-    };
-  });
+  return rows.map(({ offer, category, type, form, site, companyName, parkName, photoStoredAt }) => ({
+    ...offer,
+    status: offer.status as OfferStatus,
+    category,
+    type,
+    form,
+    site: { ...site, companyName, parkName, verificationStatus: site.verificationStatus as VerificationStatus },
+    deliveryOptions: offer.deliveryOptions
+      .map(({ term, namedPlace, incotermsVersion, customNote }) => ({ term: term as DeliveryTerm, namedPlace, incotermsVersion, customNote }))
+      // fixed ICC order (EXW … CIF), custom last – the same everywhere
+      .sort((a, b) => DELIVERY_TERMS.indexOf(a.term) - DELIVERY_TERMS.indexOf(b.term)),
+    attributes: offer.attributes,
+    photoVersion: photoStoredAt?.getTime() ?? null,
+  }));
 }
 
 async function loadRecord(executor: Executor, offerId: number): Promise<OfferRecord | null> {
@@ -218,14 +188,8 @@ export async function searchOffers(viewer: Viewer, query: OfferSearchQuery): Pro
     query.formId ? eq(offers.formId, query.formId) : undefined,
     query.origin ? eq(offers.origin, query.origin) : undefined,
     query.frequency ? eq(offers.frequency, query.frequency) : undefined,
-    query.delivery
-      ? exists(
-          db
-            .select({ one: sql`1` })
-            .from(offerDeliveryOptions)
-            .where(and(eq(offerDeliveryOptions.offerId, offers.id), inArray(offerDeliveryOptions.term, terms))),
-        )
-      : undefined,
+    // jsonb containment: at least one accepted arrangement has one of the terms
+    query.delivery ? or(...terms.map((term) => sql`${offers.deliveryOptions} @> ${JSON.stringify([{ term }])}::jsonb`), sql`false`) : undefined,
     // Only masses can be compared with a minimum in kg; other units drop out instead of being converted.
     query.minQuantityKg
       ? exists(
@@ -434,46 +398,35 @@ function offerColumns(input: OfferInput) {
   };
 }
 
-/** Replaces delivery options and attribute values of an offer (inside the caller's transaction). */
-async function writeParts(tx: Tx, offerId: number, input: OfferInput, attributeIds: Map<string, number>) {
-  await tx.delete(offerDeliveryOptions).where(eq(offerDeliveryOptions.offerId, offerId));
-  await tx.delete(offerAttributeValues).where(eq(offerAttributeValues.offerId, offerId));
-  if (input.deliveryOptions.length > 0) {
-    await tx.insert(offerDeliveryOptions).values(
-      input.deliveryOptions.map((option) => ({
-        offerId,
-        term: option.term,
-        namedPlace: isFormalTerm(option.term) ? option.namedPlace : null,
-        incotermsVersion: isFormalTerm(option.term) ? INCOTERMS_VERSION : null,
-        customNote: isFormalTerm(option.term) ? null : option.customNote,
-      })),
-    );
-  }
-  const values = Object.entries(input.attributes)
-    .filter(([key, value]) => !isUnknown(value) && attributeIds.has(key))
-    .map(([key, value]) => ({
-      offerId,
-      attributeId: attributeIds.get(key)!,
-      valueMin: value.valueMin,
-      valueMax: value.valueMax,
-      comparator: value.comparator,
-      valueText: value.valueText?.trim() || null,
-    }));
-  if (values.length > 0) await tx.insert(offerAttributeValues).values(values);
+/** Delivery options and attribute values as stored on the offer row; attributes outside the category are dropped. */
+function storedParts(input: OfferInput, attributeKeys: Set<string>) {
+  return {
+    deliveryOptions: input.deliveryOptions.map((option) => ({
+      term: option.term,
+      namedPlace: isFormalTerm(option.term) ? option.namedPlace : null,
+      incotermsVersion: isFormalTerm(option.term) ? INCOTERMS_VERSION : null,
+      customNote: isFormalTerm(option.term) ? null : option.customNote,
+    })),
+    attributes: Object.fromEntries(
+      Object.entries(input.attributes)
+        .filter(([key, value]) => !isUnknown(value) && attributeKeys.has(key))
+        .map(([key, value]) => [key, { ...value, valueText: value.valueText?.trim() || null }]),
+    ),
+  };
 }
 
 /** History row of a saved state. Unknown attribute values are left out of the snapshot, like in the tables. */
 async function writeRevision(tx: Tx, offerId: number, revision: number, userId: string, action: string, status: string, input: OfferInput) {
   const snapshot = { ...input, attributes: Object.fromEntries(Object.entries(input.attributes).filter(([, value]) => !isUnknown(value))) };
-  await tx.insert(offerRevisions).values({ offerId, revision, actorUserId: userId, action, status, snapshot });
+  await tx.insert(history).values({ entity: "offer", entityId: offerId, revision, actorUserId: userId, action, status, snapshot });
 }
 
 /** Checks the input against the catalogue and returns the attribute ids of the chosen category. */
-async function checkInput(input: OfferInput, mode: "draft" | "publish"): Promise<Map<string, number>> {
+async function checkInput(input: OfferInput, mode: "draft" | "publish"): Promise<Set<string>> {
   const catalogue = await getCatalogue();
   const problems = offerProblems(input, catalogue, mode, today());
   if (problems.length > 0) throw new RuleError(problems);
-  return new Map(catalogue.attributes.filter((definition) => definition.categoryId === input.categoryId).map((definition) => [definition.key, definition.id]));
+  return new Set(catalogue.attributes.filter((definition) => definition.categoryId === input.categoryId).map((definition) => definition.key));
 }
 
 /** A declined site may still read and close its offers, but neither create nor change them (D03). */
@@ -486,15 +439,20 @@ function requireEditingSite(viewer: Viewer) {
 /** New draft of the viewer's site (L1-005). Publishing is a separate step. */
 export async function createOffer(viewer: Viewer, input: OfferInput): Promise<{ id: number; revision: number }> {
   const { site, userId } = requireEditingSite(viewer);
-  const attributeIds = await checkInput(input, "draft");
+  const attributeKeys = await checkInput(input, "draft");
   return db.transaction(async (tx) => {
     // provenance follows the site: a fictional demo site can only create fictional listings
-    const [owner] = await tx.select({ provenance: sites.provenance }).from(sites).where(eq(sites.id, site.id));
+    // Lock the own site row: count and insert one draft at a time, so parallel calls cannot pass the limit.
+    const [owner] = await tx.select({ provenance: sites.provenance }).from(sites).where(eq(sites.id, site.id)).for("no key update");
+    const [drafts] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(offers)
+      .where(and(eq(offers.siteId, site.id), eq(offers.status, "draft")));
+    if (drafts.n >= MAX_DRAFTS_PER_SITE) throw new AccessError("RATE_LIMITED");
     const [row] = await tx
       .insert(offers)
-      .values({ ...offerColumns(input), siteId: site.id, status: "draft", provenance: owner?.provenance === "synthetic" ? "synthetic" : "self_declared" })
+      .values({ ...offerColumns(input), ...storedParts(input, attributeKeys), siteId: site.id, status: "draft", provenance: owner?.provenance === "synthetic" ? "synthetic" : "self_declared" })
       .returning({ id: offers.id, revision: offers.revision });
-    await writeParts(tx, row.id, input, attributeIds);
     await writeRevision(tx, row.id, row.revision, userId, "created", "draft", input);
     return row;
   });
@@ -527,11 +485,10 @@ export async function updateOffer(viewer: Viewer, offerId: number, input: OfferU
   // A site under review works on drafts only: a published listing is not changed while its site is not verified.
   if (site.status !== "verified" && current.status !== "draft") throw new AccessError("NOT_VERIFIED");
   requireCurrentRevision(current.revision, expectedRevision);
-  const attributeIds = await checkInput(fields, current.status === "draft" ? "draft" : "publish");
+  const attributeKeys = await checkInput(fields, current.status === "draft" ? "draft" : "publish");
   return db.transaction(async (tx) => {
     // onto the revision that was read: if a publish slipped in since, this fails instead of bypassing its rules
-    const revision = await bump(tx, site.id, offerId, current.revision, offerColumns(fields));
-    await writeParts(tx, offerId, fields, attributeIds);
+    const revision = await bump(tx, site.id, offerId, current.revision, { ...offerColumns(fields), ...storedParts(fields, attributeKeys) });
     await writeRevision(tx, offerId, revision, userId, "updated", current.status, fields);
     return { id: offerId, revision };
   });
@@ -616,10 +573,15 @@ export async function closeOffer(viewer: Viewer, offerId: number): Promise<{ id:
 /** Delete an own draft. Published listings are closed, never deleted (their history stays). */
 export async function deleteDraft(viewer: Viewer, offerId: number): Promise<{ id: number }> {
   const { site } = requireEditingSite(viewer);
-  const [row] = await db
-    .delete(offers)
-    .where(and(eq(offers.id, offerId), eq(offers.siteId, site.id), eq(offers.status, "draft")))
-    .returning({ id: offers.id });
+  const row = await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(offers)
+      .where(and(eq(offers.id, offerId), eq(offers.siteId, site.id), eq(offers.status, "draft")))
+      .returning({ id: offers.id });
+    // history has no foreign key on the offer (it serves every record type) → removed here, like a cascade
+    if (deleted) await tx.delete(history).where(and(eq(history.entity, "offer"), eq(history.entityId, deleted.id)));
+    return deleted;
+  });
   if (row) return row;
   await loadOwn(db, site.id, offerId); // NOT_FOUND for a foreign or missing offer
   throw new AccessError("CONFLICT", { reason: "NOT_A_DRAFT" });

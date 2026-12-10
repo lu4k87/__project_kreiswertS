@@ -5,7 +5,7 @@ import "server-only";
 import { and, asc, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { AccessError, RuleError, requireCurrentRevision, requireSite, requireVerifiedSite, type Viewer } from "../access";
 import { db } from "../db/client";
-import { categoryUnits, companies, exchanges, negotiations, offers, proposalRevisions, requests, sites } from "../db/schema";
+import { companies, exchanges, materialCategories, negotiations, offers, proposalRevisions, requests, sites } from "../db/schema";
 import { calendarDay } from "../domain/dates";
 import { listingRef, requestRef, type DeliveryTerm, type VatBasis } from "../domain/listing";
 import {
@@ -107,8 +107,8 @@ export async function siteNamesOf(ids: number[], executor: Executor = db): Promi
  *  take a second pool connection (security review 2026-11-27: pool exhaustion under parallel starts). */
 export async function permittedUnits(executor: Executor, categoryId: number | null): Promise<string[]> {
   if (categoryId == null) return [];
-  const rows = await executor.select({ unitKey: categoryUnits.unitKey }).from(categoryUnits).where(eq(categoryUnits.categoryId, categoryId));
-  return rows.map((row) => row.unitKey);
+  const [row] = await executor.select({ unitKeys: materialCategories.unitKeys }).from(materialCategories).where(eq(materialCategories.id, categoryId));
+  return row?.unitKeys ?? [];
 }
 
 type RevisionRow = typeof proposalRevisions.$inferSelect;
