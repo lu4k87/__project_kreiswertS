@@ -28,27 +28,16 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
   const n = t.platform.nav;
 
   useEffect(() => {
-    if (!open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    drawer.current?.focus();
+    if (open) drawer.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
         trigger.current?.focus();
       }
     };
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (drawer.current?.contains(target) || trigger.current?.contains(target)) return;
-      setOpen(false);
-    };
     document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
     return () => {
-      document.body.style.overflow = previous;
       document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [open]);
 
@@ -76,12 +65,12 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
       <button
         ref={trigger}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls="platform-navigation-drawer"
         aria-label={n.label}
         title={n.label}
-        className="grid size-10 flex-none place-items-center rounded-full border border-line text-ink transition-colors hover:bg-mint"
+        className="grid size-10 flex-none place-items-center rounded-full border border-line text-ink transition-colors hover:bg-mint sm:-ml-10"
       >
         <span className="grid gap-[4px]" aria-hidden="true">
           <span className="block h-[1.5px] w-4 rounded-full bg-current" />
@@ -91,39 +80,41 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50">
-          <button
-            type="button"
-            aria-label={n.closeMenu}
-            className="absolute inset-0 w-full bg-[#101513]/45 backdrop-blur-[2px]"
-            onClick={() => {
-              setOpen(false);
-              trigger.current?.focus();
-            }}
-          />
-          <aside
-            ref={drawer}
-            id="platform-navigation-drawer"
-            tabIndex={-1}
-            className="absolute top-0 left-0 flex h-dvh w-[min(23rem,calc(100%-1.5rem))] flex-col border-r border-line bg-surface p-5 shadow-[24px_0_60px_rgb(16_32_24/0.18)] outline-none"
-            aria-label={n.label}
-          >
-            <div className="flex items-center justify-between border-b border-line pb-4">
-              <div className="min-w-0">
+        <button
+          type="button"
+          aria-label={n.closeMenu}
+          onClick={() => {
+            setOpen(false);
+            trigger.current?.focus();
+          }}
+          className="fixed inset-y-0 right-0 left-[18rem] z-40 cursor-default bg-transparent max-sm:hidden"
+        />
+      )}
+
+      <aside
+        ref={drawer}
+        id="platform-navigation-drawer"
+        tabIndex={-1}
+        aria-hidden={!open}
+        className={`platform-navigation-drawer fixed top-0 left-0 z-50 flex h-dvh flex-col border-r border-line bg-surface p-5 shadow-[24px_0_60px_rgb(16_32_24/0.18)] outline-none ${open ? "translate-x-0" : "-translate-x-full"}`}
+        aria-label={n.label}
+      >
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                trigger.current?.focus();
+              }}
+              aria-label={n.closeMenu}
+              className="absolute top-2 left-2 grid size-10 flex-none place-items-center rounded-full border border-line bg-surface text-ink hover:bg-mint sm:top-[10px]"
+            >
+              <XIcon size={18} />
+            </button>
+            <div className="min-h-10 border-b border-line pb-4 pl-14">
+              <div className="min-w-0 pt-1">
                 <p className="text-[12px] font-semibold tracking-[0.12em] text-muted uppercase">{n.label}</p>
                 {company && <p className="mt-1 max-w-[17rem] truncate text-[15px] font-semibold">{company}</p>}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  trigger.current?.focus();
-                }}
-                aria-label={n.closeMenu}
-                className="grid size-10 flex-none place-items-center rounded-full border border-line hover:bg-mint"
-              >
-                <XIcon size={18} />
-              </button>
             </div>
 
             <nav className="scroll-thin mt-4 grid content-start gap-1 overflow-y-auto" aria-label={n.label}>
@@ -151,9 +142,7 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
               {DEMO_STATIC && <DemoNoticeMenuEntry locale={locale} className={menuEntry} />}
               <SignOutButton label={n.logOut} busyLabel={n.loggingOut} failedLabel={n.logOutFailed} className={`${menuEntry} justify-start gap-2 disabled:opacity-60`} />
             </div>
-          </aside>
-        </div>
-      )}
+      </aside>
     </>
   );
 }

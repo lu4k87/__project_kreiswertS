@@ -21,12 +21,12 @@ export default async function PlatformLayout({ children }: { children: ReactNode
     viewer.role === "member" && viewer.site ? getMySite(viewer).then((site) => site.companyName, () => null) : null,
   ]);
   return (
-    <>
+    <div data-platform-shell className="platform-shell flex min-h-dvh flex-col">
       <PlatformHeader t={t} locale={locale} isAdmin={viewer.role === "admin"} unread={unread} company={company} />
       <main id="content" className="app-area mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] content-start gap-6 px-5 py-8 sm:px-12 lg:py-9">
         {children}
       </main>
       <SiteFooter t={t} />
-    </>
+    </div>
   );
 }

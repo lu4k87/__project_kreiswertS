@@ -1,12 +1,12 @@
 // Material categories (wireframe "Material categories"): enabled categories link to the offer filter; later categories
 // remain informational. The list comes from the catalogue – enabling a category is data, not code.
-import Link from "next/link";
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { nameOf, type CatalogueCategory } from "@/server/domain/catalogue";
 import { Badge } from "@/components/ui/elements";
 import { PackageIcon } from "@/components/ui/icons";
 import { CATEGORY_PHOTOS, StockPhoto } from "@/components/ui/material-photo";
+import { SlowCategoryLink } from "./slow-category-link";
 
 type Props = {
   categories: CatalogueCategory[];
@@ -53,13 +53,13 @@ export function CategoryTiles({ categories, t, locale, variant = "tiles", select
           return (
             <li key={category.id} className="min-w-0">
               {category.enabled && categoryHref ? (
-                <Link
+                <SlowCategoryLink
                   href={categoryHref(category.id)}
-                  aria-current={selected ? "page" : undefined}
+                  current={selected}
                   className={`${className} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
                 >
                   {contents}
-                </Link>
+                </SlowCategoryLink>
               ) : (
                 <div className={className}>{contents}</div>
               )}

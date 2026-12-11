@@ -19,6 +19,7 @@ import { LiveMap, type LiveMapMarker } from "@/components/map/live-map";
 import { HOME_REGION } from "@/components/map/region";
 import type { MarkerKind } from "@/components/map/marker-style";
 import { platformPage } from "../gate";
+import { ScrollActiveOffers } from "@/components/offers/scroll-active-offers";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -81,6 +82,7 @@ export default async function OffersPage({ searchParams }: Props) {
 
   return (
     <>
+      <ScrollActiveOffers />
       <PageHeader
         title={s.title}
         intro={s.intro}
@@ -135,7 +137,7 @@ export default async function OffersPage({ searchParams }: Props) {
         />
       )}
 
-      <section className="grid min-w-0 gap-4" aria-labelledby="results">
+      <section id="active-offers" className="scroll-mt-24 grid min-w-0 gap-4" aria-labelledby="results">
         {result.needsArea ? (
           <Notice tone="attention" title={s.needsAreaTitle}>
             {s.needsAreaText}
