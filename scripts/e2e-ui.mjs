@@ -47,7 +47,7 @@ function check(name, condition, detail = "") {
 const section = (title) => console.log(`\n── ${title}`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const near = (value, expected, tolerance) => Math.abs(value - expected) <= tolerance;
-const HEADER_HEIGHT = 69; // one header row: 68 px + border
+const HEADER_HEIGHT = 65; // one header row: 64 px + border (PR #5, 2026-12-11)
 
 const stateDir = mkdtempSync(path.join(tmpdir(), "kreiswerts-ui-"));
 const stored = new Set();
@@ -129,9 +129,23 @@ async function header(browser) {
   const focused = () => page.evaluate(() => document.activeElement.textContent.trim().replace(/\s+/g, " "));
   const height = async (locator) => (await locator.boundingBox()).height;
 
-  check("header is one row (68 px) at 1440", near(await height(head), HEADER_HEIGHT, 1.5), String(await height(head)));
+  check("header is one row (64 px) at 1440", near(await height(head), HEADER_HEIGHT, 1.5), String(await height(head)));
   check("'Mein Konto' is no longer a main entry", (await head.getByRole("navigation").getByRole("link", { name: "Mein Konto" }).count()) === 0);
-  check("six main entries without icons", (await head.locator("nav li").count()) === 6 && (await head.locator("nav svg").count()) === 0);
+  check("three main entries without icons", (await head.locator("nav li").count()) === 3 && (await head.locator("nav svg").count()) === 0);
+
+  // side menu (PR #5): every page of the platform, the account, language, appearance and log out
+  const menuButton = head.getByRole("button", { name: "Navigation der Plattform" });
+  await menuButton.click();
+  const drawer = page.getByRole("complementary", { name: "Navigation der Plattform" });
+  check("side menu opens", await drawer.isVisible());
+  const drawerLinks = await drawer.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  check(
+    "side menu: six pages and the account",
+    ["/dashboard", "/offers", "/requests", "/map", "/companies", "/my-offers", "/account"].every((href) => drawerLinks.includes(href)),
+    drawerLinks.join(),
+  );
+  await page.keyboard.press("Escape");
+  check("Escape closes the side menu and returns to its button", !(await drawer.isVisible()) && (await page.evaluate(() => document.activeElement.getAttribute("aria-label"))) === "Navigation der Plattform");
   check(
     "both menus start closed",
     (await create.getAttribute("aria-expanded")) === "false" && !(await panel("create").isVisible()) && !(await panel("account").isVisible()),
@@ -180,34 +194,28 @@ async function header(browser) {
   ];
   check("menu entries carry real class names", classes.length > 0 && classes.every((name) => !name.includes("function") && name.includes("min-h-11")), classes.find((name) => !name.includes("min-h-11")));
   check(
-    "account menu: company, my account, language, appearance, log out",
-    ["Musterplast", "Mein Konto", "Sprache", "Darstellung", "Abmelden"].every((word) => texts.includes(word)),
+    "account menu: company, my account, log out",
+    ["Musterplast", "Mein Konto", "Abmelden"].every((word) => texts.includes(word)),
     texts,
   );
   await create.click();
   check("opening one menu closes the other", (await panel("create").isVisible()) && !(await panel("account").isVisible()));
   await page.keyboard.press("Escape");
 
-  // appearance: toggles the scheme and keeps the menu open
-  await account.click();
-  const row = panel("account").getByRole("button", { name: "Darstellung" });
-  await row.click();
+  // appearance and language: own round buttons in the header row (PR #5)
+  await head.getByRole("button", { name: "Helles Farbschema einschalten" }).click();
   await page.waitForTimeout(400);
-  check(
-    "appearance switches the scheme, menu stays open",
-    (await page.evaluate(() => document.documentElement.dataset.theme)) === "light" && (await panel("account").isVisible()) && (await row.innerText()).includes("Hell"),
-  );
-  await row.click();
+  check("appearance button switches to light", (await page.evaluate(() => document.documentElement.dataset.theme)) === "light");
+  await head.getByRole("button", { name: "Dunkles Farbschema einschalten" }).click();
   await page.waitForTimeout(400);
-  check("appearance switches back", (await page.evaluate(() => document.documentElement.dataset.theme)) === "dark" && (await row.innerText()).includes("Dunkel"));
+  check("appearance button switches back to dark", (await page.evaluate(() => document.documentElement.dataset.theme)) === "dark");
 
-  // language: English and back, the menu stays usable
-  await panel("account").getByRole("button", { name: "en", exact: true }).click();
+  await head.getByRole("button", { name: /^Sprache: Deutsch/ }).click();
   await page.waitForTimeout(1200);
-  check("language switch → English labels", (await head.getByRole("button", { name: "Create" }).count()) === 1 && (await panel("account").innerText()).includes("My account"));
-  await panel("account").getByRole("button", { name: "de", exact: true }).click();
+  check("language button → English labels", (await head.getByRole("button", { name: "Create" }).count()) === 1);
+  await head.getByRole("button", { name: /^Language: English/ }).click();
   await page.waitForTimeout(1200);
-  check("language switch → back to German", (await head.getByRole("button", { name: "Erstellen" }).count()) === 1);
+  check("language button → back to German", (await head.getByRole("button", { name: "Erstellen" }).count()) === 1);
 
   // a link closes the menu and navigates
   if (!(await panel("account").isVisible())) await head.locator(`[aria-controls='${ids.account}']`).click();
@@ -237,13 +245,13 @@ async function header(browser) {
   }
   await narrow.close();
 
-  // administrator: no bell, no Create, seven entries in one row
+  // administrator: no bell, no Create, three entries in one row
   const admin = await context(browser, { user: "admin" });
   const adminPage = await open(admin, "/dashboard", errors);
   const adminHead = adminPage.locator("body > header");
   check(
-    "admin: seven entries, no Create, no bell",
-    (await adminHead.locator("nav li").count()) === 7 &&
+    "admin: three entries, no Create, no bell",
+    (await adminHead.locator("nav li").count()) === 3 &&
       (await adminHead.getByRole("button", { name: "Erstellen" }).count()) === 0 &&
       (await adminHead.locator("a[href='/notifications']").count()) === 0,
   );
@@ -448,7 +456,7 @@ const rows = (page) =>
   );
 
 async function requestList(browser) {
-  section("Request list: filter bar, rows with fixed columns");
+  section("Request list: filter bar, grid of cards");
   const errors = [];
   // the administrator sees the requests of all sites (a site sees only the others' requests around it)
   const ctx = await context(browser, { user: "admin" });
@@ -462,8 +470,9 @@ async function requestList(browser) {
   check("1440: both filter groups with their name in a column on the left", groups.join() === "2,2", groups.join());
   let list = await rows(page);
   check("several requests listed", list.length >= 2, String(list.length));
-  check("1440: every result is a row with three columns", list.every((row) => row.columns === 3), JSON.stringify(list));
-  check("1440: the facts start at the same place in every row", new Set(list.map((row) => row.facts)).size === 1, list.map((row) => row.facts).join());
+  // PR #5 (2026-12-11): the request list is a grid of cards like the offers, four across at 1440
+  const facts = list.map((row) => row.facts);
+  check("1440: four cards across, the facts aligned per column", list.length >= 4 && new Set(facts).size === 4 && facts.every((left, index) => left === facts[index % 4]), facts.join());
   // soft navigation via Link ("widen") must sync the uncontrolled filter controls with the URL
   await page.locator('a[href*="scope=radius"]').first().click();
   await page.waitForURL(/scope=radius/, { timeout: 10_000 });
