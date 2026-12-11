@@ -133,10 +133,10 @@ async function header(browser) {
   check("'Mein Konto' is no longer a main entry", (await head.getByRole("navigation").getByRole("link", { name: "Mein Konto" }).count()) === 0);
   check("three main entries without icons", (await head.locator("nav li").count()) === 3 && (await head.locator("nav svg").count()) === 0);
 
-  // side menu (PR #5): every page of the platform, the account, language, appearance and log out
-  const menuButton = head.getByRole("button", { name: "Navigation der Plattform" });
+  // side menu (PR #5, label "Menü" since PR #6): every page of the platform, the account, language, appearance and log out
+  const menuButton = head.getByRole("button", { name: "Menü" });
   await menuButton.click();
-  const drawer = page.getByRole("complementary", { name: "Navigation der Plattform" });
+  const drawer = page.getByRole("complementary", { name: "Menü" });
   check("side menu opens", await drawer.isVisible());
   const drawerLinks = await drawer.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   check(
@@ -145,7 +145,10 @@ async function header(browser) {
     drawerLinks.join(),
   );
   await page.keyboard.press("Escape");
-  check("Escape closes the side menu and returns to its button", !(await drawer.isVisible()) && (await page.evaluate(() => document.activeElement.getAttribute("aria-label"))) === "Navigation der Plattform");
+  // the closed drawer stays in the page: off-canvas, invisible and inert once its slide-out has ended (PR #6)
+  const drawerClosed = await drawer.waitFor({ state: "hidden", timeout: 2_000 }).then(() => true, () => false);
+  check("Escape closes the side menu and returns to its button", drawerClosed && (await page.evaluate(() => document.activeElement.getAttribute("aria-label"))) === "Menü");
+  check("the closed side menu is out of the tab order", await page.locator("#platform-navigation-drawer").evaluate((aside) => aside.inert && getComputedStyle(aside).visibility === "hidden"));
   check(
     "both menus start closed",
     (await create.getAttribute("aria-expanded")) === "false" && !(await panel("create").isVisible()) && !(await panel("account").isVisible()),

@@ -62,7 +62,8 @@ try {
     if (logins && logins % 3 === 0) await page.waitForTimeout(11_000);
     logins++;
     await open("/login");
-    await Promise.all([page.waitForURL(/\/offers/, { timeout: 60_000 }), page.locator("button", { hasText: login }).click()]);
+    await page.getByRole("button", { name: /^(Open demo logins|Demo-Zugänge öffnen)$/ }).click(); // a dialog since PR #6
+    await Promise.all([page.waitForURL(/\/offers/, { timeout: 60_000 }), page.locator("dialog[open] button", { hasText: login }).click()]);
     await settle();
   };
   /** The notice: a round button in the public header, an entry of the account menu on the platform. */
@@ -116,13 +117,15 @@ try {
     check(await page.evaluate(() => document.activeElement?.tagName === "H2"), "the focus is not on the title of the notice");
     await page.keyboard.press("Escape");
   });
-  await step("overview metrics and business badge stay readable in both themes", async () => {
+  // PR #6 replaced the hero photo and its "Built for business" badge with a stylised view of the platform
+  await step("overview metrics and the hero preview stay readable in both themes", async () => {
     await open("/");
-    const badge = page.getByText("Built for business", { exact: true }).first();
+    const preview = page.getByRole("img", { name: "Stylised view of the platform with its current figures" });
     for (const theme of ["light", "dark"]) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
-      const color = await badge.evaluate((element) => getComputedStyle(element).color);
-      check(color === "rgb(25, 55, 43)", `${theme} badge text has unexpected color ${color}`);
+      check(await preview.isVisible(), `${theme}: the hero preview is missing`);
+      const smallest = await preview.evaluate((root) => Math.min(...[...root.querySelectorAll("p, span")].filter((node) => node.textContent.trim()).map((node) => parseFloat(getComputedStyle(node).fontSize))));
+      check(smallest >= 11, `${theme}: hero preview text of ${smallest} px is too small`);
     }
     const metrics = page.locator("aside").filter({ hasText: "Verified companies. Direct connections." });
     check(await metrics.locator("dl > div").count() === 3, "the overview does not show all three metric cards");
@@ -154,8 +157,8 @@ try {
     return `h1 "${await page.locator("h1").first().innerText()}"`;
   });
   await step("the platform menu opens a side drawer with profile and navigation", async () => {
-    await page.getByRole("button", { name: /^(Platform navigation|Navigation der Plattform)$/ }).click();
-    const drawer = page.getByRole("complementary", { name: /^(Platform navigation|Navigation der Plattform)$/ });
+    await page.getByRole("button", { name: /^(Menu|Menü)$/ }).click();
+    const drawer = page.getByRole("complementary", { name: /^(Menu|Menü)$/ });
     await drawer.waitFor({ state: "visible" });
     check(await drawer.getByRole("link", { name: /^(Dashboard|Material offers|Material requests|Map|Companies|My listings)$/ }).count() >= 6, "drawer navigation is incomplete");
     check(await drawer.getByRole("link", { name: /^(My account|Mein Konto)$/ }).count() === 1, "account link is missing from drawer");
@@ -300,7 +303,7 @@ try {
   });
   await step("client-side navigation via menu link and filter form submit", async () => {
     await open("/dashboard");
-    await page.locator(`a[href="${BASE}/offers"]`).first().click();
+    await page.locator(`a[href="${BASE}/offers"]:visible`).first().click(); // the closed side menu keeps its links, hidden
     await page.waitForURL(/\/offers$/);
     await page.selectOption('form[method="get"] select[name="sort"]', "quantity");
     await Promise.all([page.waitForURL(/\/offers\?.*sort=quantity/, { timeout: 30_000 }), page.locator('form[method="get"] button[type="submit"]').first().click()]);
