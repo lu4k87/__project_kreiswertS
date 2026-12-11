@@ -49,7 +49,7 @@ export function RequestFilters({ action, query, catalogue, parks, t, locale, has
     </div>
   );
   return (
-    <form key={requestParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-label={s.filters}>
+    <form key={requestParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:p-5" aria-label={s.filters}>
       {group(
         "filter-scope",
         s.scope,

@@ -12,9 +12,10 @@ import { DEMO_STATIC } from "@/lib/demo";
 import { DemoNotice, DemoNoticeMenuEntry } from "./demo-notice";
 import { HeaderMenu } from "./header-menu";
 import { initialsOf } from "./initials";
-import { LanguageSwitch } from "./language-switch";
+import { IconLanguageSwitch } from "./language-switch";
 import { NotificationBell } from "./notification-bell";
-import { ThemeMenuEntry } from "./theme-switch";
+import { ThemeSwitch } from "./theme-switch";
+import { PlatformSidebar } from "./platform-sidebar";
 import { ROUTES } from "./links";
 import { PlatformNav, type NavItem } from "./platform-nav";
 import { SignOutButton } from "./sign-out-button";
@@ -23,17 +24,11 @@ type Props = { t: Messages; locale: Locale; isAdmin: boolean; unread?: number; /
 
 export function PlatformHeader({ t, locale, isAdmin, unread = 0, company }: Props) {
   const n = t.platform.nav;
-  const shared: NavItem[] = [
-    { href: ROUTES.dashboard, label: n.dashboard, match: [ROUTES.negotiations, ROUTES.exchanges] },
+  const topItems: NavItem[] = [
     { href: ROUTES.offers, label: n.offers },
     { href: ROUTES.requests, label: n.requests },
     { href: ROUTES.map, label: n.map },
-    { href: ROUTES.companies, label: n.companies, match: ["/sites"] },
   ];
-  const items: NavItem[] = isAdmin
-    ? [...shared, { href: ROUTES.adminVerification, label: n.verification }, { href: ROUTES.adminReferenceData, label: n.referenceData }]
-    : // "My listings": my offers, my requests and the matches between them (tabs on each page)
-      [...shared, { href: ROUTES.myOffers, label: n.myListings, match: [ROUTES.myRequests, ROUTES.matches] }];
   const initials = company ? initialsOf(company) : "";
 
   return (
@@ -41,20 +36,23 @@ export function PlatformHeader({ t, locale, isAdmin, unread = 0, company }: Prop
       <a href="#content" className="sr-only focus:not-sr-only focus:m-2 focus:inline-block focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
         {n.skip}
       </a>
-      <div className="mx-auto flex min-h-[68px] max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 sm:min-h-[88px] sm:px-12">
+      <div className="mx-auto flex min-h-[56px] max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2 sm:min-h-[64px] sm:px-12">
+        <PlatformSidebar t={t} locale={locale} isAdmin={isAdmin} company={company ?? null} />
         {/* The logo leads to the start page for everybody (testers' wish, user 2026-12-06, "Logo:A"); the dashboard is the first menu entry. */}
         <Link href={ROUTES.home} aria-label={t.common.home} className="flex flex-none items-center gap-3 rounded-lg">
           {/* below 456 px only the mark: the wordmark, the bell and both menus do not fit into one row there */}
           <BrandLogo text={t.common.brand} textClassName="max-[28.5rem]:hidden" />
         </Link>
 
-        <PlatformNav items={items} label={n.label} />
+        <PlatformNav items={topItems} label={n.label} />
 
         {/* `relative` below 640 px: the menu panels are positioned on this row there (header-menu.tsx) */}
         <div className="ml-auto flex flex-none items-center gap-2 max-sm:relative sm:gap-3">
           {/* static demo: only the dialog here, its entry sits in the account menu – this row has no room for a button */}
           {DEMO_STATIC && <DemoNotice locale={locale} trigger={false} />}
           {!isAdmin && <NotificationBell unread={unread} t={t.platform} />}
+          <IconLanguageSwitch locale={locale} label={t.common.language} />
+          <ThemeSwitch toDark={t.common.themeToDark} toLight={t.common.themeToLight} />
           {!isAdmin && (
             <HeaderMenu
               // below 640 px only the plus sign is shown: logo, bell and both menus have to fit into 320 px
@@ -93,11 +91,6 @@ export function PlatformHeader({ t, locale, isAdmin, unread = 0, company }: Prop
             <Link href={ROUTES.account} className={menuEntry}>
               {n.account}
             </Link>
-            <div className={`${menuEntry} hover:bg-transparent`}>
-              <span>{t.common.language}</span>
-              <LanguageSwitch locale={locale} label={t.common.language} />
-            </div>
-            <ThemeMenuEntry label={n.appearance} dark={n.themeDark} light={n.themeLight} toDark={t.common.themeToDark} toLight={t.common.themeToLight} className={menuEntry} />
             {DEMO_STATIC && <DemoNoticeMenuEntry locale={locale} className={menuEntry} />}
             <SignOutButton label={n.logOut} busyLabel={n.loggingOut} failedLabel={n.logOutFailed} className={`${menuEntry} justify-start gap-2 disabled:opacity-60`} />
           </HeaderMenu>

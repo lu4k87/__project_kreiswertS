@@ -108,6 +108,7 @@ export const platformEn = {
   labels: labelsEn,
   nav: {
     label: "Platform navigation",
+    closeMenu: "Close navigation",
     dashboard: "Dashboard",
     offers: "Material offers",
     map: "Map",
@@ -983,6 +984,7 @@ export const platformDe: PlatformMessages = {
   labels: labelsDe,
   nav: {
     label: "Navigation der Plattform",
+    closeMenu: "Navigation schließen",
     dashboard: "Dashboard",
     offers: "Materialangebote",
     map: "Karte",

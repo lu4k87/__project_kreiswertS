@@ -11,6 +11,7 @@ import { makeFormatters } from "@/components/offers/format";
 import { RequestCard } from "@/components/requests/request-card";
 import { RequestFilters, requestParamsOf } from "@/components/requests/request-filters";
 import { platformPage } from "../gate";
+import { CategoryTiles } from "@/components/offers/category-tiles";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -32,6 +33,14 @@ export default async function RequestsPage({ searchParams }: Props) {
       : result.park
         ? `${r.resultsPark} ${result.park.name}: ${result.total}`
         : `${r.resultsAll}: ${result.total}`;
+  const categoryHref = (categoryId: number) => {
+    const params = requestParamsOf(query, {
+      categoryId: query.categoryId === categoryId ? undefined : categoryId,
+      typeId: undefined,
+      formId: undefined,
+    });
+    return params ? `${ROUTES.requests}?${params}` : ROUTES.requests;
+  };
 
   return (
     <>
@@ -48,8 +57,21 @@ export default async function RequestsPage({ searchParams }: Props) {
         }
       />
 
-      {/* Like the offer list (layout "Liste:B", user 2026-11-28): the filters as a bar at full width, then the
-          requests as rows with fixed columns. */}
+      <section className="grid gap-2" aria-labelledby="request-categories">
+        <p id="request-categories" className="text-[13px] font-semibold">
+          {p.search.categoriesTitle}
+        </p>
+        <CategoryTiles
+          categories={catalogue.categories}
+          t={p}
+          locale={page.locale}
+          variant="chips"
+          selectedCategoryId={query.categoryId}
+          categoryHref={categoryHref}
+        />
+        <p className="text-[12px] leading-normal text-pretty text-muted">{p.search.categoriesNote}</p>
+      </section>
+
       <RequestFilters action={ROUTES.requests} query={query} catalogue={catalogue} parks={parks} t={p} locale={page.locale} hasOwnPark={member && page.viewer.role === "member" && page.viewer.site.parkId != null} />
 
       <section className="grid min-w-0 gap-4" aria-labelledby="results">
@@ -84,10 +106,10 @@ export default async function RequestsPage({ searchParams }: Props) {
             {result.requests.length === 0 ? (
               <EmptyState icon={<FileTextIcon size={20} />} title={r.none} text={result.scope === "park" ? r.noneLocalHint : r.noneWiderHint} />
             ) : (
-              <ul className="grid gap-4">
+              <ul className="grid items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {result.requests.map((request) => (
-                  <li key={request.id}>
-                    <RequestCard request={request} t={p} locale={page.locale} format={format} catalogue={catalogue} showDistance={member} layout="row" />
+                  <li key={request.id} className="h-full min-w-0">
+                    <RequestCard request={request} t={p} locale={page.locale} format={format} catalogue={catalogue} showDistance={member} interactivePreview />
                   </li>
                 ))}
               </ul>

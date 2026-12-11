@@ -54,7 +54,7 @@ try {
     await open("/login");
     await page.fill("#identifier", name);
     await page.fill("#password", password);
-    await Promise.all([page.waitForURL(/\/dashboard/, { timeout: 60_000 }), page.click('button[type="submit"]')]);
+    await Promise.all([page.waitForURL(/\/offers/, { timeout: 60_000 }), page.click('button[type="submit"]')]);
     await settle();
   };
   /** One click on a row of the demo logins. */
@@ -62,7 +62,7 @@ try {
     if (logins && logins % 3 === 0) await page.waitForTimeout(11_000);
     logins++;
     await open("/login");
-    await Promise.all([page.waitForURL(/\/dashboard/, { timeout: 60_000 }), page.locator("button", { hasText: login }).click()]);
+    await Promise.all([page.waitForURL(/\/offers/, { timeout: 60_000 }), page.locator("button", { hasText: login }).click()]);
     await settle();
   };
   /** The notice: a round button in the public header, an entry of the account menu on the platform. */
@@ -153,6 +153,15 @@ try {
     await page.screenshot({ path: `${SHOTS}/2-dashboard.png` });
     return `h1 "${await page.locator("h1").first().innerText()}"`;
   });
+  await step("the platform menu opens a side drawer with profile and navigation", async () => {
+    await page.getByRole("button", { name: /^(Platform navigation|Navigation der Plattform)$/ }).click();
+    const drawer = page.getByRole("complementary", { name: /^(Platform navigation|Navigation der Plattform)$/ });
+    await drawer.waitFor({ state: "visible" });
+    check(await drawer.getByRole("link", { name: /^(Dashboard|Material offers|Material requests|Map|Companies|My listings)$/ }).count() >= 6, "drawer navigation is incomplete");
+    check(await drawer.getByRole("link", { name: /^(My account|Mein Konto)$/ }).count() === 1, "account link is missing from drawer");
+    await page.mouse.click(1200, 450);
+    await drawer.waitFor({ state: "hidden" });
+  });
   // Tester report 2026-12-07: "Show offers" (a GET form → full load) brought the notice back over the results.
   await step("“Show offers” reloads with the filters and the notice stays closed", async () => {
     await open("/offers");
@@ -196,13 +205,34 @@ try {
     check(page.url().includes(`categoryId=${metals.id}`), "applying another filter dropped the selected category");
     return `${visibleTitles.length} metal offers`;
   });
+  await step("offer grid fits four cards across and remains responsive", async () => {
+    await open("/offers?scope=radius&radiusKm=100");
+    const cards = page.locator("article").filter({ has: page.locator('a[href*="/offers/"]') });
+    check(await cards.count() >= 4, "the demo needs at least four offers to check the layout");
+    try {
+      for (const [width, expectedColumns] of [[1440, 4], [1024, 3], [768, 2], [390, 1]]) {
+        await page.setViewportSize({ width, height: 900 });
+        const columns = await cards.first().evaluate((element) => getComputedStyle(element.parentElement.parentElement).gridTemplateColumns.split(" ").length);
+        check(columns === expectedColumns, `at ${width}px the offer grid has ${columns} columns instead of ${expectedColumns}`);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const positions = await cards.locator("xpath=..").evaluateAll((items) => items.slice(0, 4).map((item) => {
+        const { left, top, right } = item.getBoundingClientRect();
+        return { left, top, right };
+      }));
+      check(positions.every((position) => Math.abs(position.top - positions[0].top) < 1), "the first four offers are not in the same row");
+      check(positions.every((position, index) => index === 0 || position.left >= positions[index - 1].right), "the offer cards overlap");
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
   await step("offer cards reveal expanded material details on hover and keyboard focus", async () => {
     await open("/offers");
     const card = page.locator("article").filter({ has: page.locator('a[href*="/offers/"]') }).first();
     const preview = card.locator("[data-offer-preview]");
     const listingItem = card.locator("xpath=..");
     const columns = await card.evaluate((element) => getComputedStyle(element.parentElement.parentElement).gridTemplateColumns.split(" ").length);
-    check(columns === 3, `the offer grid has ${columns} columns instead of 3`);
+    check(columns === 4, `the offer grid has ${columns} columns instead of 4`);
     check(await preview.count() === 1, "the offer card has no material preview");
     check(await preview.evaluate((element) => getComputedStyle(element).visibility === "hidden"), "the desktop preview should start hidden");
     const initialHeight = await listingItem.evaluate((element) => element.getBoundingClientRect().height);
@@ -229,6 +259,43 @@ try {
     await card.locator("h3 a").focus();
     await preview.waitFor({ state: "visible" });
     check(await preview.evaluate((element) => getComputedStyle(element).visibility === "visible"), "keyboard focus did not reveal the preview");
+  });
+  await step("request cards match the responsive offer layout and preview", async () => {
+    await open("/requests?scope=radius&radiusKm=100");
+    const cards = page.locator("article").filter({ has: page.locator('a[href*="/requests/"]') });
+    const requests = await api("GET", "/api/requests?scope=radius&radiusKm=100");
+    check(requests.status === 200 && requests.json.requests.length >= 4, "the demo needs at least four requests to check the layout");
+    check(JSON.stringify(await cards.locator("h3").allTextContents()) === JSON.stringify(requests.json.requests.map((request) => request.title)), "the request cards do not match the results");
+    try {
+      for (const [width, expectedColumns] of [[1440, 4], [1024, 3], [768, 2], [390, 1]]) {
+        await page.setViewportSize({ width, height: 900 });
+        const columns = await cards.first().evaluate((element) => getComputedStyle(element.parentElement.parentElement).gridTemplateColumns.split(" ").length);
+        check(columns === expectedColumns, `at ${width}px the request grid has ${columns} columns instead of ${expectedColumns}`);
+      }
+      const card = cards.first();
+      const preview = card.locator("[data-request-preview]");
+      check(await preview.isVisible(), "request details are not visible on mobile");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const positions = await cards.locator("xpath=..").evaluateAll((items) => items.slice(0, 4).map((item) => {
+        const { left, top, right, height } = item.getBoundingClientRect();
+        return { left, top, right, height };
+      }));
+      check(positions.every((position) => Math.abs(position.top - positions[0].top) < 1 && Math.abs(position.height - positions[0].height) < 1), "the first four request cards are not the same height in one row");
+      check(positions.every((position, index) => index === 0 || position.left >= positions[index - 1].right), "the request cards overlap");
+      await preview.waitFor({ state: "hidden" });
+      await card.hover();
+      await preview.waitFor({ state: "visible" });
+      check(await preview.getByRole("link", { name: /company/i }).count() === 1, "the preview has no company link");
+      check(await preview.evaluate((element) => getComputedStyle(element).position === "absolute"), "the preview is not an overlay");
+      check(await card.locator("xpath=..").evaluate((element, height) => Math.abs(element.getBoundingClientRect().height - height) < 1, positions[0].height), "opening the preview shifted the grid");
+      await page.mouse.move(0, 0);
+      await preview.waitFor({ state: "hidden" });
+      await card.locator("h3 a").focus();
+      await preview.waitFor({ state: "visible" });
+      check((await card.locator("h3 a").getAttribute("href")).includes("/requests/"), "the request title does not link to its detail page");
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
   });
   await step("client-side navigation via menu link and filter form submit", async () => {
     await open("/dashboard");

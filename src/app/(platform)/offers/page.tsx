@@ -14,6 +14,10 @@ import { SearchFilters, searchParamsOf } from "@/components/offers/search-filter
 import { describeFilters } from "@/components/alerts/describe";
 import { SaveSearchForm } from "@/components/alerts/save-search-form";
 import { searchWords } from "@/server/domain/text-search";
+import { memberMap } from "@/server/dal/map";
+import { LiveMap, type LiveMapMarker } from "@/components/map/live-map";
+import { HOME_REGION } from "@/components/map/region";
+import type { MarkerKind } from "@/components/map/marker-style";
 import { platformPage } from "../gate";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -25,7 +29,12 @@ export default async function OffersPage({ searchParams }: Props) {
 
   const parsed = offerSearchQuery.safeParse(await searchParams);
   const query = parsed.success ? parsed.data : offerSearchQuery.parse({}); // an invalid filter counts as no filter
-  const [result, catalogue, parks] = await Promise.all([searchOffers(page.viewer, query), getCatalogue(), listParks()]);
+  const [result, catalogue, parks, mapData] = await Promise.all([
+    searchOffers(page.viewer, query),
+    getCatalogue(),
+    listParks(),
+    memberMap(page.viewer, query),
+  ]);
   const words = searchWords(query.q);
   const format = makeFormatters(page.locale, p, catalogue.units);
   const s = p.search;
@@ -44,6 +53,31 @@ export default async function OffersPage({ searchParams }: Props) {
     });
     return params ? `${ROUTES.offers}?${params}` : ROUTES.offers;
   };
+  const kindOf = (site: (typeof mapData.sites)[number]): MarkerKind =>
+    site.isOwn ? "own" : site.offerIds.length > 0 && site.requestIds.length > 0 ? "both" : site.offerIds.length > 0 ? "offers" : site.requestIds.length > 0 ? "requests" : "plain";
+  const mapMarkers: LiveMapMarker[] = mapData.sites
+    .filter((site) => site.offerIds.length > 0)
+    .map((site, index) => ({
+      id: site.id,
+      label: String(index + 1),
+      latitude: site.latitude,
+      longitude: site.longitude,
+      kind: kindOf(site),
+      title: site.companyName,
+      subtitle: site.name,
+      place: mapData.parks.find((park) => park.id === site.parkId)?.name ?? undefined,
+      stats: [
+        { label: p.map.matching, value: String(site.offerIds.length) },
+        { label: p.map.requests, value: String(site.requestIds.length) },
+      ],
+      lines: [],
+      links: [],
+    }));
+  const mapParks = mapData.parks.map((park) => ({ ...park, links: [] }));
+  const own = page.viewer.role === "member" ? page.viewer.site : null;
+  const radius = query.scope === "radius" && own?.latitude != null && own.longitude != null
+    ? { latitude: own.latitude, longitude: own.longitude, km: query.radiusKm }
+    : null;
 
   return (
     <>
@@ -59,8 +93,8 @@ export default async function OffersPage({ searchParams }: Props) {
       />
 
       {/* Layout "Liste:B" (user, 2026-11-28): categories as a slim row, filters as a bar, then the offers as cards. */}
-      <section className="grid gap-3" aria-labelledby="categories">
-        <p id="categories" className="text-[15px] font-semibold">
+      <section className="grid gap-2" aria-labelledby="categories">
+        <p id="categories" className="text-[13px] font-semibold">
           {s.categoriesTitle}
         </p>
         <CategoryTiles
@@ -71,23 +105,35 @@ export default async function OffersPage({ searchParams }: Props) {
           selectedCategoryId={query.categoryId}
           categoryHref={categoryHref}
         />
-        <p className="text-[13px] leading-normal text-pretty text-muted">{s.categoriesNote}</p>
+        <p className="text-[12px] leading-normal text-pretty text-muted">{s.categoriesNote}</p>
       </section>
 
-      <div className="grid min-w-0 gap-4">
-        <SearchFilters action={ROUTES.offers} query={query} catalogue={catalogue} parks={parks} t={p} locale={page.locale} hasOwnPark={ownPark} layout="bar" />
-        {/* function no. 19: only a verified site can save a search (the administrator has none) */}
-        {page.viewer.role === "member" && (
-          <SaveSearchForm
-            key={searchParamsOf(query)}
-            query={searchParamsOf(query)}
-            defaultName={describeFilters(query, catalogue, parks, p, page.locale)}
-            t={p}
-            term={query.q}
-            locale={page.locale}
-          />
-        )}
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[26rem_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-4">
+          <SearchFilters action={ROUTES.offers} query={query} catalogue={catalogue} parks={parks} t={p} locale={page.locale} hasOwnPark={ownPark} layout="panel" />
+        </div>
+        <LiveMap
+          parks={mapParks}
+          markers={mapMarkers}
+          radius={radius}
+          label={p.map.label}
+          t={p.map}
+          className="h-[430px] xl:h-[520px]"
+          interactive
+          region={HOME_REGION}
+        />
       </div>
+      {/* function no. 19: keep saved-search controls below the filter/map row so both areas stay aligned. */}
+      {page.viewer.role === "member" && (
+        <SaveSearchForm
+          key={searchParamsOf(query)}
+          query={searchParamsOf(query)}
+          defaultName={describeFilters(query, catalogue, parks, p, page.locale)}
+          t={p}
+          term={query.q}
+          locale={page.locale}
+        />
+      )}
 
       <section className="grid min-w-0 gap-4" aria-labelledby="results">
         {result.needsArea ? (
@@ -133,9 +179,9 @@ export default async function OffersPage({ searchParams }: Props) {
                 }
               />
             ) : (
-              <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {result.offers.map((offer) => (
-                  <li key={offer.id} className="min-w-0">
+                  <li key={offer.id} className="h-full min-w-0">
                     <OfferCard
                       offer={offer}
                       t={p}

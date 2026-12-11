@@ -92,7 +92,7 @@ export default async function HomePage() {
               </Link>
             </div>
             <p className="mt-6 flex items-center gap-2 text-[13px] font-medium text-muted">
-              <ShieldCheckIcon size={17} className="flex-none text-highlight" />
+              <ShieldCheckIcon size={17} className="flex-none text-blue" />
               {t.home.stats.verified}
             </p>
           </div>
@@ -143,13 +143,13 @@ export default async function HomePage() {
               <aside className="relative flex flex-col overflow-hidden rounded-[1.75rem] border border-line bg-surface p-5 shadow-[0_12px_36px_rgb(25_55_43/0.06)] sm:p-6">
                 <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-14 size-40 rounded-full bg-mint/70 blur-3xl" />
                 <dl className="relative grid flex-1 content-center gap-3">
-                  {statItems.map((item) => (
+                  {statItems.map((item, index) => (
                     <div
                       key={item.label}
                       className="group flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-3.5 py-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_8px_20px_rgb(25_55_43/0.08)] motion-reduce:transition-none sm:px-4"
                     >
                       <dt className="flex min-w-0 items-center gap-3 text-[13px] leading-snug text-muted sm:text-[14px]">
-                        <span className="grid size-10 flex-none place-items-center rounded-xl bg-mint text-highlight transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none">
+                        <span className={`grid size-10 flex-none place-items-center rounded-xl transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none ${index === 1 ? "bg-blue-soft text-blue" : index === 2 ? "bg-clay-soft text-clay" : "bg-amber-soft text-amber"}`}>
                           {item.icon}
                         </span>
                         <span>{item.label}</span>
@@ -190,10 +190,10 @@ export default async function HomePage() {
               <li key={f.title} className="min-w-0">
                 <Link
                   href={f.href}
-                  className="group flex h-full min-h-[220px] flex-col rounded-[1.5rem] border border-line bg-surface p-6 shadow-[0_8px_24px_rgb(25_55_43/0.04)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-1 hover:border-[#9db6a2] hover:shadow-[0_18px_40px_rgb(25_55_43/0.10)] sm:p-7"
+                  className="group flex h-full min-h-[220px] flex-col rounded-[1.5rem] border border-line bg-surface p-6 shadow-[0_8px_24px_rgb(32_39_42/0.08)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-1 hover:border-highlight/60 hover:shadow-[0_18px_40px_rgb(32_39_42/0.14)] sm:p-7"
                 >
                   <div className="mb-7 flex items-center justify-between">
-                    <span className="grid size-12 place-items-center rounded-2xl bg-mint text-ink transition-[color,background-color,transform] duration-200 group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-brand group-hover:text-white motion-reduce:transition-none">{f.icon}</span>
+                    <span className={`grid size-12 place-items-center rounded-2xl transition-[color,background-color,transform] duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none ${index === 0 ? "bg-blue-soft text-blue group-hover:bg-blue group-hover:text-white" : index === 1 ? "bg-amber-soft text-amber group-hover:bg-amber group-hover:text-white" : "bg-clay-soft text-clay group-hover:bg-clay group-hover:text-white"}`}>{f.icon}</span>
                     <span className="text-[13px] font-semibold tracking-[0.12em] text-muted tabular-nums">0{index + 1}</span>
                   </div>
                   <h3 className="flex items-start justify-between gap-3 text-[18px] leading-snug font-semibold tracking-[-0.02em] text-balance">

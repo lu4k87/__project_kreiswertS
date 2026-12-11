@@ -4,17 +4,23 @@
 /* Light canvas, crisp white surfaces and forest-green accents; light-dark() follows the chosen theme or system setting.
    The map stays light (style "liberty"), so its layer colours keep one value. */
 @theme {
-  --color-canvas: light-dark(#f2f5ef, #121a15);        /* quiet panels and fields */
-  --color-surface: light-dark(#ffffff, #18221c);       /* page, inputs and cards */
-  --color-app: light-dark(#f3f6f1, #111913);           /* full app area */
-  --color-ink: light-dark(#19372b, #eaf1e9);           /* text + headings */
-  --color-muted: light-dark(#64766c, #a0afa2);         /* secondary text */
-  --color-line: light-dark(#dfe7df, #304137);          /* borders, dividers */
+  --color-canvas: light-dark(#f7f5ef, #1b1f21);        /* warm-neutral panels and fields */
+  --color-surface: light-dark(#ffffff, #242a2d);       /* neutral slate page, inputs and cards */
+  --color-app: light-dark(#f1f4f3, #171c1f);           /* recessed slate full app area */
+  --color-ink: light-dark(#263135, #edf1f1);           /* charcoal text + headings */
+  --color-muted: light-dark(#6d797b, #a7b1b2);         /* slate secondary text */
+  --color-line: light-dark(#dde3e1, #3b464a);          /* neutral borders, dividers */
   --color-brand: light-dark(#19372b, #234431);         /* dark green cards + primary buttons */
   --color-brand-hover: light-dark(#24523f, #2d5940);
-  --color-highlight: light-dark(#2f6a4e, #a0bba7);
+  --color-highlight: light-dark(#b66c2e, #df9b56);
   --color-on-brand-muted: light-dark(#c4d2c8, #b5c6b8); /* secondary text on brand */
-  --color-mint: light-dark(#e8f0e8, #25382c);          /* icon tiles, chips */
+  --color-mint: light-dark(#edf1ef, #2a3135);          /* neutral icon tiles, chips */
+  --color-amber: light-dark(#c17a32, #df9b56);
+  --color-amber-soft: light-dark(#f5e8d2, #3a3020);
+  --color-blue: light-dark(#4d7380, #82aab3);
+  --color-blue-soft: light-dark(#e8eff1, #26383b);
+  --color-clay: light-dark(#b85c42, #d9937e);
+  --color-clay-soft: light-dark(#f6e9e4, #3c2a25);
   --color-map: light-dark(#e7ece3, #1a2620);
   --color-map-land: light-dark(#cddccb, #282828);
   --color-map-ink: light-dark(#4f6156, #b9b9b9);
@@ -51,8 +57,8 @@
   }
 
   ::selection {
-    background: light-dark(#cfe0d3, #3a4f42);
-    color: light-dark(#1d3127, #ffffff);
+    background: light-dark(#dbe6e7, #3d5960);
+    color: light-dark(#263135, #ffffff);
   }
 
   html {
@@ -121,17 +127,23 @@
    here with the light values of @theme above (keep both in step). */
 @utility light-island {
   color-scheme: light;
-  --color-canvas: #f2f5ef;
+  --color-canvas: #f7f5ef;
   --color-surface: #ffffff;
-  --color-app: #f3f6f1;
-  --color-ink: #19372b;
-  --color-muted: #64766c;
-  --color-line: #dfe7df;
+  --color-app: #f1f4f3;
+  --color-ink: #263135;
+  --color-muted: #6d797b;
+  --color-line: #dde3e1;
   --color-brand: #19372b;
   --color-brand-hover: #24523f;
-  --color-highlight: #2f6a4e;
+  --color-highlight: #b66c2e;
   --color-on-brand-muted: #c4d2c8;
-  --color-mint: #e8f0e8;
+  --color-mint: #edf1ef;
+  --color-amber: #c17a32;
+  --color-amber-soft: #f5e8d2;
+  --color-blue: #4d7380;
+  --color-blue-soft: #e8eff1;
+  --color-clay: #b85c42;
+  --color-clay-soft: #f6e9e4;
   --color-danger: #9b1c1c;
   --color-danger-soft: #fdecec;
   --color-notice: #5c4a12;

@@ -46,7 +46,7 @@ export const newNegotiationPath = (offerId: number, requestId?: number | null) =
  * Target after login: only a path inside this app (starts with one "/", no scheme, no "//", no backslash) –
  * a `next` parameter can never send someone to another website.
  */
-export function safeNextPath(next: string | string[] | undefined | null, fallback: string = ROUTES.dashboard): string {
+export function safeNextPath(next: string | string[] | undefined | null, fallback: string = ROUTES.offers): string {
   if (typeof next !== "string") return fallback;
   return /^\/(?![/\\])[^\s\\]*$/.test(next) ? next : fallback;
 }
