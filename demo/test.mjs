@@ -274,7 +274,8 @@ try {
       }
       const card = cards.first();
       const preview = card.locator("[data-request-preview]");
-      check(await preview.isVisible(), "request details are not visible on mobile");
+      // the preview fades in with a 300 ms transition when the width drops below md – wait instead of asking at once
+      check(await preview.waitFor({ state: "visible", timeout: 3_000 }).then(() => true, () => false), "request details are not visible on mobile");
       await page.setViewportSize({ width: 1440, height: 900 });
       const positions = await cards.locator("xpath=..").evaluateAll((items) => items.slice(0, 4).map((item) => {
         const { left, top, right, height } = item.getBoundingClientRect();
