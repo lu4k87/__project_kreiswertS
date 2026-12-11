@@ -45,7 +45,7 @@ export default async function RequestsPage({ searchParams }: Props) {
 
   return (
     <>
-      <ScrollActiveOffers targetId="active-requests" />
+      <ScrollActiveOffers key={JSON.stringify(query)} targetId="active-requests" />
       <PageHeader
         title={r.title}
         intro={r.intro}

@@ -49,6 +49,12 @@ const en = {
     titleLine1: "Good materials.",
     titleLine2: "A new beginning.",
     subline: "Connect what your business no longer needs with what another business is looking for.",
+    preview: {
+      label: "Stylised view of the platform with its current figures",
+      overview: "Overview",
+      title: "Material network",
+      newOffer: "New offer",
+    },
     map: {
       label: "Interactive map of the region with the industrial parks on the platform",
       badge: "A connected material network",
@@ -209,6 +215,12 @@ const de: Messages = {
     titleLine1: "Gute Materialien.",
     titleLine2: "Ein neuer Anfang.",
     subline: "Verbinden Sie, was Ihr Betrieb nicht mehr braucht, mit dem, was ein anderer Betrieb sucht.",
+    preview: {
+      label: "Stilisierte Ansicht der Plattform mit ihren aktuellen Zahlen",
+      overview: "Übersicht",
+      title: "Materialnetz",
+      newOffer: "Neues Angebot",
+    },
     map: {
       label: "Interaktive Karte der Region mit den Gewerbegebieten der Plattform",
       badge: "Ein vernetztes Materialnetz",

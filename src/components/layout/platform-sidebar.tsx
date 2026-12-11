@@ -28,16 +28,26 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
   const n = t.platform.nav;
 
   useEffect(() => {
-    if (open) drawer.current?.focus();
+    if (!open) return;
+    drawer.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
         trigger.current?.focus();
       }
     };
+    // A click outside closes the drawer. No fixed overlay for that: the header's backdrop-filter makes it the containing
+    // block of fixed children, so an overlay would only cover the 64 px of the header.
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (drawer.current?.contains(target) || trigger.current?.contains(target)) return;
+      setOpen(false);
+    };
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [open]);
 
@@ -79,24 +89,13 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
         </span>
       </button>
 
-      {open && (
-        <button
-          type="button"
-          aria-label={n.closeMenu}
-          onClick={() => {
-            setOpen(false);
-            trigger.current?.focus();
-          }}
-          className="fixed inset-y-0 right-0 left-[18rem] z-40 cursor-default bg-transparent max-sm:hidden"
-        />
-      )}
-
       <aside
         ref={drawer}
         id="platform-navigation-drawer"
         tabIndex={-1}
-        aria-hidden={!open}
-        className={`platform-navigation-drawer fixed top-0 left-0 z-50 flex h-dvh flex-col border-r border-line bg-surface p-5 shadow-[24px_0_60px_rgb(16_32_24/0.18)] outline-none ${open ? "translate-x-0" : "-translate-x-full"}`}
+        // closed: off-canvas, invisible and inert – no focusable link or button stays reachable by Tab or screen reader
+        inert={!open}
+        className={`platform-navigation-drawer fixed top-0 left-0 z-50 flex h-dvh flex-col border-r border-line bg-surface p-5 shadow-[24px_0_60px_rgb(16_32_24/0.18)] outline-none ${open ? "visible translate-x-0" : "invisible -translate-x-full"}`}
         aria-label={n.label}
       >
             <button

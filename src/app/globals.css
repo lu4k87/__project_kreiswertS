@@ -187,7 +187,10 @@
   }
   .platform-navigation-drawer {
     width: 18rem;
-    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    /* visibility switches at the end of the slide-out, so the closed drawer leaves the tab order */
+    transition:
+      transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 420ms;
   }
   @media (prefers-reduced-motion: reduce) {
     .platform-navigation-drawer {

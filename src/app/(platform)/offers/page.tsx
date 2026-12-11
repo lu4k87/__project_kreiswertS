@@ -82,7 +82,8 @@ export default async function OffersPage({ searchParams }: Props) {
 
   return (
     <>
-      <ScrollActiveOffers />
+      {/* a new filter remounts it, so a category click scrolls to the results after the client-side navigation */}
+      <ScrollActiveOffers key={JSON.stringify(query)} />
       <PageHeader
         title={s.title}
         intro={s.intro}
