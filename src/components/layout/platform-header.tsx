@@ -51,8 +51,11 @@ export function PlatformHeader({ t, locale, isAdmin, unread = 0, company }: Prop
           {/* static demo: only the dialog here, its entry sits in the account menu – this row has no room for a button */}
           {DEMO_STATIC && <DemoNotice locale={locale} trigger={false} />}
           {!isAdmin && <NotificationBell unread={unread} t={t.platform} />}
-          <IconLanguageSwitch locale={locale} label={t.common.language} />
-          <ThemeSwitch toDark={t.common.themeToDark} toLight={t.common.themeToLight} />
+          {/* below 640 px both sit in the side menu only: the row has room for logo, bell and the two menus alone */}
+          <div className="flex items-center gap-2 max-sm:hidden sm:gap-3">
+            <IconLanguageSwitch locale={locale} label={t.common.language} />
+            <ThemeSwitch toDark={t.common.themeToDark} toLight={t.common.themeToLight} />
+          </div>
           {!isAdmin && (
             <HeaderMenu
               // below 640 px only the plus sign is shown: logo, bell and both menus have to fit into 320 px

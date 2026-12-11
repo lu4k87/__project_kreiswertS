@@ -13,7 +13,7 @@ export function PlatformNav({ items, label }: { items: NavItem[]; label: string 
     // of a site need 1325 px together with the logo and the three actions (measured 2026-11-28; English and the
     // administrator need less). Below that they get their own row under the logo line, which scrolls sideways when
     // it is too narrow – left-aligned, because a centred, clipped row would hide its first entry.
-    <nav aria-label={label} className="order-last w-full min-w-0 max-[83.99rem]:basis-full min-[84rem]:order-none min-[84rem]:flex-1">
+    <nav aria-label={label} className="order-last w-full min-w-0 max-sm:hidden max-[83.99rem]:basis-full min-[84rem]:order-none min-[84rem]:flex-1">
       <ul className="scroll-thin -mx-1 flex gap-1 overflow-x-auto px-1 max-[83.99rem]:pb-1 min-[84rem]:justify-center">
         {items.map((item) => {
           const current = isCurrent(item);

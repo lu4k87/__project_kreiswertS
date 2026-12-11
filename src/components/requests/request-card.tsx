@@ -124,7 +124,7 @@ export function RequestCard({ request, t, locale, format, catalogue, showDistanc
         </div>
       </div>
 
-      <dl className={`grid min-w-0 gap-y-2 sm:grid-cols-3 ${interactivePreview ? "gap-x-4 text-[13px]" : "gap-x-6 text-[15px]"} ${row ? "lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1.1fr)] lg:gap-x-4" : ""}`}>
+      <dl className={`grid min-w-0 gap-y-2 ${interactivePreview ? "grid-cols-2 gap-x-4 text-[13px]" : "gap-x-6 text-[15px] sm:grid-cols-3"} ${row ? "lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1.1fr)] lg:gap-x-4" : ""}`}>
         <div className="min-w-0">
           <dt className="text-[13px] text-muted">{c.needed}</dt>
           <dd className="font-semibold tabular-nums">{format.quantity(request.quantity, request.unitKey)}</dd>

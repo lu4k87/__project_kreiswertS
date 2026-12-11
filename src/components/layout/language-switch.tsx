@@ -62,7 +62,7 @@ export function IconLanguageSwitch({ locale, label }: { locale: Locale; label: s
     >
       <span className="relative grid size-10 place-items-center">
         <GlobeIcon size={18} />
-        <span className="absolute right-0 bottom-0 rounded-full border border-line bg-surface px-1 text-[9px] leading-[14px] font-bold uppercase">
+        <span className="absolute right-0 bottom-0 rounded-full border border-line bg-surface px-1 text-[11px] leading-[15px] font-bold uppercase">
           {next}
         </span>
       </span>

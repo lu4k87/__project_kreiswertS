@@ -24,7 +24,7 @@ export function CategoryTiles({ categories, t, locale, variant = "tiles", select
     // Decision of 2026-11-28 (preview Filter:A + Filter:B): from 640 px one row of picture tiles, below it the slim
     // chips with a round picture, so the filter stays short on a phone. Same list, the classes switch the form.
     return (
-      <ul className="flex flex-wrap gap-1.5 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] sm:gap-2 xl:grid-cols-9">
+      <ul className="flex flex-wrap gap-1.5 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] sm:gap-2 xl:grid-cols-9">
         {categories.map((category, index) => {
           const selected = selectedCategoryId === category.id;
           const contents = (
