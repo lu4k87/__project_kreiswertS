@@ -12,6 +12,7 @@ import { RequestCard } from "@/components/requests/request-card";
 import { RequestFilters, requestParamsOf } from "@/components/requests/request-filters";
 import { platformPage } from "../gate";
 import { CategoryTiles } from "@/components/offers/category-tiles";
+import { ScrollActiveOffers } from "@/components/offers/scroll-active-offers";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -44,6 +45,7 @@ export default async function RequestsPage({ searchParams }: Props) {
 
   return (
     <>
+      <ScrollActiveOffers targetId="active-requests" />
       <PageHeader
         title={r.title}
         intro={r.intro}
@@ -74,7 +76,7 @@ export default async function RequestsPage({ searchParams }: Props) {
 
       <RequestFilters action={ROUTES.requests} query={query} catalogue={catalogue} parks={parks} t={p} locale={page.locale} hasOwnPark={member && page.viewer.role === "member" && page.viewer.site.parkId != null} />
 
-      <section className="grid min-w-0 gap-4" aria-labelledby="results">
+      <section id="active-requests" className="scroll-mt-24 grid min-w-0 gap-4" aria-labelledby="results">
         {result.needsArea ? (
           <Notice tone="attention" title={s.needsAreaTitle}>
             {s.needsAreaText}

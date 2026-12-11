@@ -116,6 +116,7 @@ const en = {
     register: "Register here",
     justLooking: "Just looking around?",
     guest: "Continue as a guest",
+    demoLogins: "Open demo logins",
   },
   register: {
     kicker: "Join the circular network",
@@ -275,6 +276,7 @@ const de: Messages = {
     register: "Hier registrieren",
     justLooking: "Nur mal umsehen?",
     guest: "Als Gast weiter",
+    demoLogins: "Demo-Zugänge öffnen",
   },
   register: {
     kicker: "Werden Sie Teil des Kreislaufs",

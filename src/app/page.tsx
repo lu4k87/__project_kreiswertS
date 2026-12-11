@@ -28,8 +28,7 @@ import {
 async function loadMap(): Promise<PublicMap | null> {
   try {
     return await publicMap();
-  } catch (error) {
-    console.error("Start page: map data could not be loaded", error instanceof Error ? error.name : "");
+  } catch {
     return null; // the map still shows the region, without park areas
   }
 }
@@ -37,8 +36,7 @@ async function loadMap(): Promise<PublicMap | null> {
 async function loadStats(): Promise<PlatformStats | null> {
   try {
     return await getPlatformStats();
-  } catch (error) {
-    console.error("Start page: figures could not be loaded", error);
+  } catch {
     return null; // page still renders; numbers show "–"
   }
 }
@@ -69,61 +67,93 @@ export default async function HomePage() {
       <SiteHeader t={t} locale={locale} variant="home" isMember={isMember} />
 
       <main className="w-full flex-1">
-        <section className="mx-auto grid max-w-[1320px] items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(420px,0.95fr)] lg:gap-16 lg:px-12 lg:py-20">
-          <div className="min-w-0">
-            <p className="mb-5 flex items-center gap-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">
-              <span className="size-2 rounded-full bg-highlight" aria-hidden="true" />
-              {t.home.kicker}
-            </p>
-            <h1 className="max-w-[12ch] text-[clamp(3.2rem,7vw,5.75rem)] leading-[0.98] font-medium tracking-[-0.065em] text-balance">
-              {t.home.titleLine1}
-              <br />
-              <span className="text-highlight">{t.home.titleLine2}</span>
-            </h1>
-            <p className="mt-6 max-w-[54ch] text-[17px] leading-[1.75] text-muted sm:text-lg">{t.home.subline}</p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href={exploreHref} className={buttonPrimary}>
-                <ArrowUpRightIcon size={18} />
-                {exploreLabel}
-              </Link>
-              <Link href={ROUTES.howItWorks} className={buttonSecondary}>
-                {t.home.features.heading}
-                <ArrowRightIcon size={16} />
-              </Link>
+        <section className="mx-auto max-w-[1320px] px-5 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-20 lg:px-12">
+          <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(520px,1.08fr)] lg:gap-12">
+            <div className="min-w-0">
+              <p className="mb-5 text-[12px] font-semibold tracking-[0.16em] text-muted uppercase">{t.home.kicker}</p>
+              <h1 className="max-w-[14ch] text-[clamp(3.25rem,4.8vw,4.25rem)] leading-[0.92] font-semibold tracking-[-0.07em] text-balance">
+                {t.home.titleLine1}
+                <br />
+                <span className="text-[#9b9b96]">{t.home.titleLine2}</span>
+              </h1>
+              <p className="mt-7 max-w-[48ch] text-[17px] leading-[1.7] text-muted sm:text-[19px]">{t.home.subline}</p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link href={exploreHref} className={`${buttonPrimary} h-12 rounded-xl px-5`}>
+                  {exploreLabel}
+                  <ArrowRightIcon size={17} />
+                </Link>
+                <Link href={ROUTES.howItWorks} className="inline-flex h-12 items-center gap-2 px-2 text-[14px] font-semibold text-ink hover:underline">
+                  {t.home.features.heading}
+                  <ArrowRightIcon size={16} />
+                </Link>
+              </div>
             </div>
-            <p className="mt-6 flex items-center gap-2 text-[13px] font-medium text-muted">
-              <ShieldCheckIcon size={17} className="flex-none text-blue" />
-              {t.home.stats.verified}
-            </p>
-          </div>
 
-          <Link
-            href={ROUTES.about}
-            aria-label={`${t.home.cta.badge}: ${t.home.teaser.title}`}
-            className="group relative block min-h-[360px] overflow-hidden rounded-[2rem] bg-mint shadow-[0_24px_70px_rgb(25_55_43/0.12)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand sm:min-h-[460px]"
-          >
-            <Image
-              src="/images/renders/regrind.jpg"
-              alt={t.home.teaser.imageAlt}
-              fill
-              priority
-              sizes="(max-width: 1024px) 100vw, 48vw"
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] motion-reduce:transition-none"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#14271d]/75 via-[#14271d]/10 to-[#14271d]/5" />
-            <p className="absolute top-5 left-5 flex items-center gap-2 rounded-full border border-white/60 bg-white/95 px-3.5 py-2 text-[12px] font-semibold text-[#19372b] shadow-lg backdrop-blur sm:top-7 sm:left-7">
-              <BuildingIcon size={15} />
-              {t.home.cta.badge}
-            </p>
-            <div className="absolute right-4 bottom-4 left-4 flex items-end justify-between gap-4 text-white sm:right-7 sm:bottom-7 sm:left-7">
-              <p className="max-w-[22ch] text-[1.35rem] leading-tight font-semibold tracking-[-0.025em] text-balance sm:text-[1.75rem]">
-                {t.home.teaser.title}
-              </p>
-              <span className="grid size-12 flex-none place-items-center rounded-full border border-white/40 bg-white/15 backdrop-blur transition-transform duration-200 group-hover:translate-x-1 group-hover:-translate-y-1 motion-reduce:transition-none">
-                <ArrowUpRightIcon size={20} />
-              </span>
+            <div className="relative isolate min-h-[390px] overflow-hidden rounded-[1.75rem] border border-line/70 bg-[#edf2f6] shadow-[0_30px_80px_rgb(38_49_53/0.14)] sm:min-h-[500px]" aria-label="KreiswertS platform preview">
+              <div aria-hidden="true" className="absolute top-1/2 left-1/2 h-[330px] w-[520px] -translate-x-1/2 -translate-y-[42%] rotate-[-3deg] rounded-[1.6rem] border-[10px] border-[#cfd4d6] bg-[#f7f9f8] shadow-[0_35px_55px_rgb(26_38_43/0.24)] sm:h-[390px] sm:w-[650px] sm:border-[14px]">
+                <div className="absolute inset-x-0 top-0 flex h-9 items-center justify-between border-b border-[#dde4e2] px-4 text-[7px] font-semibold text-[#4c5c57]">
+                  <span>KREISWERTS</span>
+                  <span className="rounded-full bg-[#19372b] px-2 py-1 text-white">+ Neues Angebot</span>
+                </div>
+                <div className="grid h-full grid-cols-[78px_1fr] pt-9">
+                  <aside className="border-r border-[#dde4e2] px-2 py-3">
+                    {[BuildingIcon, RecycleIcon, MapIcon, HandshakeIcon].map((Icon, index) => (
+                      <div key={index} className={`mb-2 grid size-8 place-items-center rounded-lg ${index === 0 ? "bg-[#dcebe5] text-[#19372b]" : "text-[#83918d]"}`}>
+                        <Icon size={13} />
+                      </div>
+                    ))}
+                  </aside>
+                  <div className="p-3 sm:p-5">
+                    <div className="mb-3 flex items-end justify-between">
+                      <div>
+                        <p className="text-[7px] text-[#7a8984]">ÜBERSICHT</p>
+                        <p className="mt-1 text-[15px] font-semibold text-[#263135] sm:text-[18px]">Material-Netzwerk</p>
+                      </div>
+                      <p className="text-[7px] text-[#7a8984]">Heute, 09:41</p>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        ["5.647", "kg verfügbar"],
+                        ["12", "Partner"],
+                        ["38%", "CO₂ gespart"],
+                      ].map(([value, label], index) => (
+                        <div key={label} className="rounded-lg border border-[#dde4e2] bg-white p-2 sm:p-3">
+                          <p className={`text-[13px] font-semibold sm:text-[16px] ${index === 2 ? "text-[#2e7d60]" : "text-[#263135]"}`}>{value}</p>
+                          <p className="mt-1 text-[6px] text-[#84918d] sm:text-[7px]">{label}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-2 grid grid-cols-[1.25fr_0.75fr] gap-2">
+                      <div className="rounded-lg border border-[#dde4e2] bg-white p-2 sm:p-3">
+                        <p className="text-[8px] font-semibold text-[#263135]">Aktive Materialien</p>
+                        {[["PET-Flakes", 72], ["HDPE", 58], ["PVC", 41]].map(([label, width]) => (
+                          <div key={String(label)} className="mt-2">
+                            <div className="mb-1 flex justify-between text-[6px] text-[#84918d]"><span>{label}</span><span>{width}%</span></div>
+                            <div className="h-1 rounded-full bg-[#edf1ef]"><div className="h-full rounded-full bg-[#5f8f7b]" style={{ width: `${width}%` }} /></div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="rounded-lg border border-[#dde4e2] bg-[#19372b] p-2 text-white sm:p-3">
+                        <p className="text-[7px] text-[#c4d2c8]">Wert erhalten</p>
+                        <p className="mt-2 text-[16px] font-semibold sm:text-[20px]">€12.480</p>
+                        <div className="mt-4 h-16 overflow-hidden rounded-md bg-[linear-gradient(135deg,#315846,#234431)]">
+                          <svg viewBox="0 0 120 60" className="h-full w-full" aria-hidden="true"><path d="M0 48 C18 44,25 30,42 35 S67 24,78 28 S102 12,120 8" fill="none" stroke="#dbe9e2" strokeWidth="3" /></svg>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="absolute top-8 right-3 z-10 rounded-xl border border-white/70 bg-white/95 px-4 py-3 text-[#263135] shadow-[0_14px_35px_rgb(38_49_53/0.16)] backdrop-blur sm:top-12 sm:right-6">
+                <p className="text-[10px] text-[#84918d]">Neue Nachfrage</p>
+                <p className="mt-1 text-[13px] font-semibold">PET · 850 kg</p>
+              </div>
+              <div className="absolute bottom-7 left-3 z-10 flex items-center gap-3 rounded-xl border border-white/70 bg-[#19372b] px-4 py-3 text-white shadow-[0_14px_35px_rgb(38_49_53/0.22)] sm:bottom-10 sm:left-6">
+                <span className="grid size-9 place-items-center rounded-full bg-white/10"><RecycleIcon size={18} /></span>
+                <div><p className="text-[10px] text-[#c4d2c8]">CO₂ vermieden</p><p className="text-[16px] font-semibold">38%</p></div>
+              </div>
             </div>
-          </Link>
+          </div>
         </section>
 
         <section aria-label={t.home.stats.label} className="border-y border-line/80 bg-app">
@@ -214,6 +244,7 @@ export default async function HomePage() {
                 src="/images/renders/pet-flakes.jpg"
                 alt={t.home.teaser.imageAlt}
                 fill
+                loading="eager"
                 sizes="(max-width: 768px) 100vw, 42vw"
                 className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] motion-reduce:transition-none"
               />
