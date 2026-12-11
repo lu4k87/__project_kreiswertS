@@ -125,7 +125,7 @@ export function OfferCard({
 
   return (
     <article
-      className={`group group/preview relative grid gap-4 rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgb(16_32_24/0.03)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_14px_32px_rgb(16_32_24/0.12)] hover:z-20 focus-within:z-20 motion-reduce:transition-none ${articleColumns} sm:p-5 ${
+      className={`group group/preview relative h-full grid gap-3 rounded-2xl border border-line bg-surface p-3 shadow-[0_1px_2px_rgb(16_32_24/0.03)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_14px_32px_rgb(16_32_24/0.12)] hover:z-20 focus-within:z-20 motion-reduce:transition-none ${articleColumns} sm:p-4 ${
         row ? "lg:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)] lg:items-start lg:gap-x-7" : ""
       }`}
     >
@@ -152,12 +152,12 @@ export function OfferCard({
       <div className={`grid min-w-0 gap-3 ${row ? "lg:contents" : split ? "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-x-7" : ""}`}>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
-            <Heading className={`leading-snug font-semibold text-balance break-words ${headingLevel === 4 ? "text-base" : "text-lg"}`}>
-              <Link href={href ?? offerPath(offer.id)} className="rounded hover:underline">
+            <Heading className={`overflow-hidden leading-snug font-semibold ${headingLevel === 4 ? "text-[14px]" : "text-[15px]"}`}>
+              <Link href={href ?? offerPath(offer.id)} className="block truncate rounded whitespace-nowrap hover:underline">
                 <Marked text={offer.title} words={searchWords} />
               </Link>
             </Heading>
-            <p className="mt-0.5 text-[13px] text-muted">
+            <p className="mt-0.5 truncate whitespace-nowrap text-[12px] text-muted">
               {material ? <Marked text={material} words={searchWords} /> : t.common.notStated} · <span translate="no" className="whitespace-nowrap">{offer.ref}</span>
             </p>
             {hitLine && (
@@ -177,7 +177,7 @@ export function OfferCard({
           </div>
         </div>
 
-        <dl className={`grid min-w-0 gap-x-6 gap-y-2 text-[15px] sm:grid-cols-3 ${row ? "lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-x-4" : ""}`}>
+        <dl className={`grid min-w-0 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-3 ${row ? "lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-x-4" : ""}`}>
           <div className="min-w-0">
             <dt className="text-[13px] text-muted">{t.search.available}</dt>
             <dd className="font-semibold tabular-nums">{format.quantity(offer.quantity, offer.unitKey)}</dd>
