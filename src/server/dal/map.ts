@@ -10,7 +10,7 @@ import { and, eq, gt, inArray, isNotNull } from "drizzle-orm";
 import { requireBrowse, type Viewer } from "../access";
 import { aggregateOffers, type Aggregation } from "../domain/aggregation";
 import { db } from "../db/client";
-import { companies, demoCases, materialCategories, materialTypes, offers, sites } from "../db/schema";
+import { companies, demoCases, materialCategories, materialTypes, offers, requests as requestTable, sites } from "../db/schema";
 import type { DemoPathway } from "../domain/listing";
 import type { OfferSearchQuery } from "../validation/offers";
 import { getCatalogue } from "./catalogue";
@@ -38,6 +38,9 @@ export type MapSite = {
   /** Open requests of this site in the same area and material filters. */
   requestIds: number[];
   isOwn: boolean;
+  /** Own site only: its active offers and requests, which the searches above leave out – so a member sees a new
+   * listing of their own on the map as soon as it is published. */
+  own: { offers: number; requests: number } | null;
 };
 
 export type MemberMap = {
@@ -56,7 +59,7 @@ export async function memberMap(viewer: Viewer, query: OfferSearchQuery): Promis
   const account = requireBrowse(viewer);
   const ownSiteId = account.role === "member" ? (account.site?.id ?? null) : null;
   const { scope, parkId, radiusKm, categoryId, typeId, formId, frequency, limit } = query;
-  const [parks, search, requests, catalogue, siteRows] = await Promise.all([
+  const [parks, search, requests, catalogue, siteRows, ownListings] = await Promise.all([
     listParks(),
     searchOffers(viewer, query),
     searchRequests(viewer, { scope, parkId, radiusKm, categoryId, typeId, formId, frequency, limit }),
@@ -76,6 +79,7 @@ export async function memberMap(viewer: Viewer, query: OfferSearchQuery): Promis
       .innerJoin(companies, eq(sites.companyId, companies.id))
       .where(eq(sites.verificationStatus, "verified"))
       .limit(1000),
+    ownSiteId === null ? null : countOwnListings(ownSiteId),
   ]);
   const located = siteRows.filter((site) => site.latitude != null && site.longitude != null);
   return {
@@ -92,12 +96,23 @@ export async function memberMap(viewer: Viewer, query: OfferSearchQuery): Promis
       offerIds: search.offers.filter((offer) => offer.site.id === site.id).map((offer) => offer.id),
       requestIds: requests.requests.filter((request) => request.site.id === site.id).map((request) => request.id),
       isOwn: site.id === ownSiteId,
+      own: site.id === ownSiteId ? ownListings : null,
     })),
     search,
     requests,
     aggregation: aggregateOffers(search.offers, catalogue.units),
     sitesWithoutLocation: siteRows.length - located.length,
   };
+}
+
+/** Active (published, not expired) offers and requests of the own site – the same status rule as the searches. */
+async function countOwnListings(siteId: number): Promise<{ offers: number; requests: number }> {
+  const now = new Date();
+  const [ownOffers, ownRequests] = await Promise.all([
+    db.$count(offers, and(eq(offers.siteId, siteId), eq(offers.status, "active"), gt(offers.expiresAt, now))),
+    db.$count(requestTable, and(eq(requestTable.siteId, siteId), eq(requestTable.status, "active"), gt(requestTable.expiresAt, now))),
+  ]);
+  return { offers: ownOffers, requests: ownRequests };
 }
 
 export type PublicMap = {

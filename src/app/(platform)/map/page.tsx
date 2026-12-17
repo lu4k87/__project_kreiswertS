@@ -55,7 +55,10 @@ export default async function MapPage({ searchParams }: Props) {
   const active = (site: (typeof data.sites)[number]) => site.offerIds.length > 0 || site.requestIds.length > 0;
   const sites = [...data.sites].sort((a, b) => Number(active(b)) - Number(active(a)) || Number(b.isOwn) - Number(a.isOwn) || a.name.localeCompare(b.name));
   const parkName = (id: number | null) => data.parks.find((park) => park.id === id)?.name ?? null;
-  const counts = (site: (typeof sites)[number]) => `${m.matching}:\u00a0${site.offerIds.length} · ${m.requests}:\u00a0${site.requestIds.length}`;
+  const counts = (site: (typeof sites)[number]) =>
+    site.own
+      ? `${m.ownOffers}:\u00a0${site.own.offers} · ${m.ownRequests}:\u00a0${site.own.requests}`
+      : `${m.matching}:\u00a0${site.offerIds.length} · ${m.requests}:\u00a0${site.requestIds.length}`;
 
   const markers = siteMarkers(sites, data.parks, p, (site) => `${ROUTES.map}?${params({ site })}#site-${site}`).map((marker) => ({
     ...marker,
@@ -242,6 +245,16 @@ export default async function MapPage({ searchParams }: Props) {
                     )}
                     <p className="flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
                       <span>{counts(site)}</span>
+                      {site.own && (
+                        <>
+                          <Link href={ROUTES.myOffers} className={linkClass}>
+                            {m.toMyOffers}
+                          </Link>
+                          <Link href={ROUTES.myRequests} className={linkClass}>
+                            {m.toMyRequests}
+                          </Link>
+                        </>
+                      )}
                       {!selected && (
                         <Link href={`${ROUTES.map}?${params({ site: site.id })}#map`} className={linkClass}>
                           {m.showOnMap}

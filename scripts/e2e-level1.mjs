@@ -172,8 +172,13 @@ async function main() {
   check("owner, status and revision come from the server, not from the body (X-01)", ownDraft.status === "draft" && ownDraft.revision === 1);
   check("a draft is not discoverable", !(await b.get("/api/offers?scope=radius&radiusKm=100")).json.offers.some((offer) => offer.id === offerA));
   check("another site cannot open someone else's draft", (await b.get(`/api/offers/${offerA}`)).status === 404);
+  const ownOffersOnMap = async () => (await a.get("/api/map")).json.sites.find((site) => site.isOwn)?.own?.offers;
+  const ownBefore = await ownOffersOnMap();
+  check("the map counts the active offers of the own site", Number.isInteger(ownBefore));
   const published = await a.post(`/api/my/offers/${offerA}/publish`, {});
   check("A publishes the offer (AT-L1-005)", published.status === 200 && Boolean(published.json.expiresAt), published.text.slice(0, 200));
+  check("A sees the new offer counted on its own site of the map", (await ownOffersOnMap()) === ownBefore + 1);
+  check("the own site never appears among the search results of the map", !(await a.get("/api/map")).json.sites.some((site) => site.isOwn && site.offerIds.length > 0));
   const detailForB = (await b.get(`/api/offers/${offerA}`)).json;
   check("a receiver sees quantity and collection window before contacting", detailForB.quantity === 300 && detailForB.unitKey === "kg" && detailForB.collectionUntil === friday);
   check("quotation shows no number – never 0 (AT-L1-008)", detailForB.priceMode === "quotation" && detailForB.priceAmount === null);
