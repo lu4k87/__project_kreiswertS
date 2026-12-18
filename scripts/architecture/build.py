@@ -378,6 +378,7 @@ TABLE_GROUPS = [
         ("enquiries", "main", "private question about one offer"),
         ("saved_searches", "main", "filters a site wants to keep"),
         ("notifications", "main", "a new offer matches a search"),
+        ("listing_interests", "main", "quantity and optional offer for a listing interest"),
         ("demo_cases", "demo", "illustrative cases A–E"),
     ]),
     ("Login (Better Auth)", "c-auth", [
@@ -897,6 +898,8 @@ FEATURE_GROUPS = [
          [("done", "history (request)"), ("done", "updateRequest() · closeRequest()"), ("done", "…/publish · /renew · /close"), ("done", "/my-requests")]),
         ("Explained matching", "L2-005 · Request against offer, criterion by criterion: four results, no score",
          [("na", "computed, not stored"), ("done", "evaluateMatch() · getMatch()"), ("done", "GET /api/matches"), ("done", "/matches · comparison page")]),
+        ("Interest in a listing", "A quantity in the listing’s own unit for another site’s active offer or request; the owner accepts or declines; accepted shares and the quantity left on the dashboard – non-binding",
+         [("done", "listing_interests"), ("done", "createInterest() · decideInterest() · listAllocations()"), ("done", "/api/my/interests · …/decision · …/read"), ("done", "listing cards · /notifications · /dashboard")]),
         ("Requests on the industrial map", "L2-002 · Open requests of the same area and material filters as square markers",
          [("done", "requests · sites"), ("done", "memberMap() · searchRequests()"), ("done", "GET /api/map"), ("done", "/map")]),
         ("Volume aggregation", "L2-010 · Compatible batches added up as a potential collection group – nothing reserved",
@@ -1032,7 +1035,7 @@ COMPONENTS = [
       "Unknown keys are dropped: a request cannot set owner, status, role or verification."]),
     ("c-dal", "Data Access Layer", "station 4 · may they?",
      "The only way to the data. Every function starts with the access rule and returns exactly the fields that viewer may see.",
-     ["src/server/access.ts", "src/server/dal/offers.ts", "src/server/dal/offer-view.ts", "src/server/dal/sites.ts", "src/server/dal/enquiries.ts", "src/server/dal/map.ts", "src/server/dal/admin.ts", "src/server/dal/alerts.ts", "src/server/dal/assessments.ts", "src/server/dal/contracts.ts · payments.ts · chain.ts · journey.ts", "src/server/dal/requests.ts · request-view.ts", "src/server/dal/matches.ts"],
+     ["src/server/access.ts", "src/server/dal/offers.ts", "src/server/dal/offer-view.ts", "src/server/dal/sites.ts", "src/server/dal/enquiries.ts", "src/server/dal/map.ts", "src/server/dal/admin.ts", "src/server/dal/alerts.ts", "src/server/dal/assessments.ts", "src/server/dal/contracts.ts · payments.ts · chain.ts · journey.ts", "src/server/dal/requests.ts · request-view.ts", "src/server/dal/matches.ts", "src/server/dal/interests.ts"],
      [("requireSite · requireVerifiedSite · requireBrowse · requireAdmin", "Access rules as functions; a refusal becomes 401, 403 or 404"),
       ("searchOffers(viewer, query)", "Local park or radius with the same filters; search term: every word in title, description or an “other” name; only active offers of verified sites"),
       ("createOffer · updateOffer · publishOffer · closeOffer", "Owner from the session; ownership in every write; revision check"),
@@ -1041,6 +1044,7 @@ COMPONENTS = [
       ("createRequest · publishRequest · closeRequest", "Requests follow the offer lifecycle; closing names fulfilled or withdrawn"),
       ("createResponse · replyToResponse", "One response per site and request, one reply; only the two sites can read it"),
       ("listMatches · getMatch", "Matches of the own active listings, computed on every call, never stored"),
+      ("createInterest · decideInterest", "Interest in a listing of another site; accepting counts the accepted quantities under a lock"),
       ("saveAssessment · getImpactOverview", "Private assessments per site (feasibility, environment) · own circularity overview")],
      ["<code>import \"server-only\"</code>: using it in a client component fails the build.",
       "Another site’s offer or enquiry answers like a missing one (404).",
@@ -1063,7 +1067,7 @@ COMPONENTS = [
      "Drizzle builds typed, parameterised SQL – no SQL injection. PostgreSQL 17 stores the data.",
      ["src/server/db/client.ts", "src/server/db/schema.ts", "src/server/db/auth-schema.ts", "drizzle.config.ts"],
      [("db", "Drizzle client over a <code>pg</code> pool (max 10 connections, one pool per process)"),
-      ("schema.ts", "35 tables: companies, sites, parks, material catalogue, offers with parts and history, enquiries, requests with parts, history and responses, negotiations with revisions, exchanges with history, private assessments, emission factors, contracts and simulated payments with their audit trails, chain consents, saved searches and notifications"),
+      ("schema.ts", "27 tables: companies, sites, parks, material catalogue, offers with parts and history, enquiries, requests with parts, history and responses, negotiations with revisions, exchanges with history, private assessments, emission factors, contracts and simulated payments with their audit trails, chain consents, saved searches, notifications and listing interests"),
       ("auth-schema.ts", "auth_users, auth_sessions, auth_accounts, auth_verifications"),
       ("db:push · db:seed · db:studio", "Write schema to the DB · seed reference and demo data · browse the data")],
      ["CHECK rules enforce the value lists, positive quantities and that a published offer is complete.",
@@ -1175,9 +1179,14 @@ API_GROUPS = [
         ("GET · POST", "/api/my/responses · /[id]/reply", "c-dal", "own site · requester", "reply",
          "received and sent responses, older request versions marked · one reply (409 if answered)", "live"),
         ("GET", "/api/matches", "c-dal", "verified site", "–",
-         "per own active listing up to 20 candidates, best first; the rest and incompatible pairs only counted", "live"),
+         "per own active listing up to 20 candidates, best first; related offers and requests as distance-ordered recommendations", "live"),
         ("GET", "/api/matches/[requestId]/[offerId]", "c-dal", "verified site, owner of one side", "requestId, offerId",
          "every criterion with its outcome, the result, preparation steps and possible processors", "live"),
+        ("GET · POST", "/api/my/interests", "c-dal", "own site · sending: verified site", "targetKind (offer | request), offerId?, requestId?, quantity, unitKey, priceAmount?",
+         "sent and received interests, newest 100 · <code>{ id }</code> · 422 when the unit is not the one of the listing · 409 while an own interest in the listing is pending · 429 above 30 per day", "live"),
+        ("POST", "/api/my/interests/[id]/decision", "c-dal", "receiving site, verified", "decision (accepted | declined)",
+         "<code>{ id }</code> · 409 once decided · 409 <code>EXCEEDS_REMAINING</code> when the accepted quantities would exceed the listing · 404 for another site’s interest", "live"),
+        ("POST", "/api/my/interests/read", "c-dal", "own site", "–", "<code>{ ok }</code> – received interests and decisions on sent ones count as read", "live"),
     ]),
     ("5", "Negotiations and exchanges (Level 2)", [
         ("GET · POST", "/api/my/negotiations", "c-dal", "own site · verified site", "offerId, requestId?, terms, note?, validityDays",
@@ -1309,6 +1318,7 @@ def page():
         ("createRequest · updateRequest · publishRequest · renewRequest · closeRequest · deleteRequestDraft", '<span class="chip c-dal">server/dal/requests.ts</span>', "Every change of an own request, with revision check", "request form, /my-requests"),
         ("createResponse · listResponses · replyToResponse", '<span class="chip c-dal">server/dal/requests.ts</span>', "One response per site and request, one reply, private between the two sites", "/requests/[id], /my-requests"),
         ("listMatches · getMatch · ownOffersForRequest · ownRequestsForOffer", '<span class="chip c-dal">server/dal/matches.ts</span>', "Candidates of the own active listings · one comparison with preparation steps and possible processors", "/matches, compatibility on /requests/[id] and /offers/[id]"),
+        ("createInterest · decideInterest · listInterests · listAllocations · markInterestsRead", '<span class="chip c-dal">server/dal/interests.ts</span>', "Interest in a listing of another site with a quantity in its unit · accepted shares per own listing and the quantity left", "listing cards, /notifications, /dashboard, header bell"),
         ("getNegotiationStart · startNegotiation · listNegotiations · getNegotiation", '<span class="chip c-dal">server/dal/negotiations.ts</span>', "Who negotiates with whom (from offer and request ownership), the first proposal, the own negotiations, one negotiation with every revision", "/negotiations, match and response pages"),
         ("counterPropose · acceptProposal · endNegotiation", '<span class="chip c-dal">server/dal/negotiations.ts</span>', "Every change under a row lock with revision check: counter, accept, decline, withdraw", "/negotiations/[id]"),
         ("planExchange · listExchanges · getExchange · updateExchange · completeExchange · cancelExchange", '<span class="chip c-dal">server/dal/exchanges.ts</span>', "Exchange of an agreed negotiation, its plan, receipt and quality (receiving site only), cancellation", "/exchanges, /negotiations/[id], dashboard"),
@@ -1321,6 +1331,7 @@ def page():
         ("offerProblems(offer, catalogue, mode, today)", '<span class="chip c-rule">server/domain/publish.ts</span>', "Problems per field: draft rules or everything needed to publish", "server + offer form"),
         ("requestProblems(request, catalogue, mode, today)", '<span class="chip c-rule">server/domain/request-rules.ts</span>', "Problems per field of a request: draft rules or everything needed to publish", "server + request form"),
         ("evaluateMatch(request, offer, catalogue)", '<span class="chip c-rule">server/domain/matching.ts</span>', "Criterion by criterion → one of four results, no score", "dal/matches.ts"),
+        ("recommendations(candidates, matchedIds, limit)", '<span class="chip c-rule">server/domain/recommendations.ts</span>', "Related listings that are not shown as matches: filtered, sorted, nearest first, then limited", "dal/matches.ts"),
         ("termProblems · changedTerms · negotiationActions · exchangeActions", '<span class="chip c-rule">server/domain/negotiation.ts</span>', "Rules of a proposal, the terms a revision changed, what each side may do now", "dal/negotiations.ts, dal/exchanges.ts, pages"),
         ("calculateFeasibility · calculateEnvironment", '<span class="chip c-rule">server/domain/feasibility.ts · environment.ts</span>', "Delivered cost and net proceeds, break-even only for a positive contribution · route comparison, transport-only apart", "dal/assessments.ts"),
         ("offerInput · offerSearchQuery", '<span class="chip c-zod">server/validation/offers.ts</span>', "Zod schemas + TypeScript types of an offer and of the search", "API routes, offer form"),
@@ -1354,7 +1365,7 @@ def page():
              '<button type="button" data-theme-set="light" aria-pressed="true"><span aria-hidden="true">☀</span>Light</button>'
              '<button type="button" data-theme-set="dark" aria-pressed="false"><span aria-hidden="true">☾</span>Dark</button>'
              '</div></div></div><main class="wrap">')
-    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-12-10</p>'
+    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-12-18</p>'
              '<h1>How the platform works – and how to build on it</h1>'
              '<p class="lead">One Next.js project holds the pages and the API of the material marketplace: offers (Level 1), requests, matching, negotiations, exchanges, assessments, contracts and simulated payments (Level 2). Every request walks '
              'the same five stations on the server before it touches the database. This page shows the layers, the features, the request path, '
@@ -1403,7 +1414,7 @@ def page():
     # 2 features
     H.append('<section aria-labelledby="s2">' + h2("02", "grid", "Features and progress", "s2"))
     H.append('<p class="intro">Every feature of the platform and how far each layer is built. Source: <code>docs/FEATURES.md</code>, '
-             '<code>docs/FRONTEND.md</code> and the code as of 2026-12-10. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
+             '<code>docs/FRONTEND.md</code> and the code as of 2026-12-18. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
     H.append(feature_section() + '</section>')
 
     # 3 components
@@ -1558,7 +1569,7 @@ def page():
              '</ol>')
     H.append('</section>')
     H.append('<footer><p>Sources: <code>README.md</code>, <code>docs/FRONTEND.md</code>, <code>docs/FEATURES.md</code> and the code in '
-             '<code>src/</code> as of 2026-12-10. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
+             '<code>src/</code> as of 2026-12-18. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
     H.append('</main><script>(function(){var r=document.documentElement,b=document.querySelectorAll("[data-theme-set]");'
              'function s(t){if(t==="dark")r.dataset.theme="dark";else delete r.dataset.theme;'
              'b.forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.themeSet===t))});'

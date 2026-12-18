@@ -33,7 +33,7 @@ async function loadMap(): Promise<PublicMap | null> {
     return await publicMap();
   } catch (error) {
     console.error("Start page: map data could not be loaded", error instanceof Error ? error.name : "");
-    return null; // the map still shows the region, without park areas
+    return null;
   }
 }
 
@@ -57,9 +57,10 @@ export default async function HomePage() {
   // a logged-in member is not a guest → same label as the teaser button at the bottom
   const exploreLabel = isMember ? t.home.teaser.button : t.home.cta.guest;
   const number = new Intl.NumberFormat(locale);
+  const allOffersHref = `${ROUTES.offers}?scope=park&parkId=all`;
   const statItems: { value?: number; label: string; icon: ReactNode; href?: string }[] = [
     { value: stats?.businesses, label: t.home.stats.businesses, icon: <BuildingIcon size={18} />, href: ROUTES.companies },
-    { value: stats?.materials, label: t.home.stats.materials, icon: <RecycleIcon size={18} /> },
+    { value: stats?.materials, label: t.home.stats.materials, icon: <RecycleIcon size={18} />, href: allOffersHref },
     { value: stats?.parks, label: t.home.stats.parks, icon: <MapIcon size={18} /> },
   ];
   const features: { icon: ReactNode; title: string; text: string; href: string }[] = [
