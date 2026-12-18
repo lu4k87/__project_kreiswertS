@@ -481,8 +481,11 @@ async function interestWorkflow(browser) {
   await page.getByRole("button", { name: "Interesse bekunden" }).click();
   const dialog = page.locator("dialog[open]");
   await dialog.locator('input[name="quantity"]').fill("10");
-  await dialog.locator("select").selectOption("kg");
-  await dialog.getByRole("button", { name: "Interesse senden" }).click();
+  // the unit is the listing's own and read-only; "send" is enabled once its name has loaded
+  check("the dialog offers no unit to choose", (await dialog.locator("select").count()) === 0 && (await dialog.locator("input[readonly]").count()) === 1);
+  const send = dialog.getByRole("button", { name: "Interesse senden" });
+  await send.and(dialog.locator(":enabled")).waitFor();
+  await send.click();
   await dialog.getByRole("status").waitFor();
   check("an offer interest is sent from its detail page", (await dialog.innerText()).includes("Interesse gesendet"));
   const received = await open(supplier, "/notifications", errors);
