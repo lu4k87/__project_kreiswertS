@@ -1169,7 +1169,7 @@ export const platformDe: PlatformMessages = {
     recent: "Neueste Anfragen",
     noEnquiries: "Noch keine Anfragen.",
     explore: "Verfügbare Materialien entdecken",
-    exploreText: "Suchen Sie im Umkreis von 50 km, die nächsten Standorte zuerst, oder nur im eigenen Gewerbegebiet.",
+    exploreText: "Suchen Sie im Umkreis von 50\u00a0km, die nächsten Standorte zuerst, oder nur im eigenen Gewerbegebiet.",
     createText: "Eine Charge einmal beschreiben: Material, Menge, Preis und Lieferung.",
     allOffers: "Alle meine Angebote",
     glance: "Auf einen Blick",
@@ -1350,7 +1350,7 @@ export const platformDe: PlatformMessages = {
   },
   search: {
     title: "Materialangebote",
-    intro: "Aktive Angebote geprüfter Standorte. Die Suche beginnt im Umkreis von 50 km, die nächsten zuerst.",
+    intro: "Aktive Angebote geprüfter Standorte. Die Suche beginnt im Umkreis von 50\u00a0km, die nächsten zuerst.",
     scope: "Suchgebiet",
     scopePark: "Eigenes Gewerbegebiet",
     scopeRadius: "Weiteres Umfeld",

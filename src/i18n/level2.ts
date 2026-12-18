@@ -374,7 +374,7 @@ export const level2De: typeof level2En = {
   },
   requestSearch: {
     title: "Materialgesuche",
-    intro: "Was andere Standorte brauchen. Die Suche beginnt im Umkreis von 50 km, die nächsten zuerst.",
+    intro: "Was andere Standorte brauchen. Die Suche beginnt im Umkreis von 50\u00a0km, die nächsten zuerst.",
     resultsPark: "Offene Gesuche in",
     resultsRadius: "Offene Gesuche im Umkreis von",
     resultsAll: "Alle offenen Gesuche",
