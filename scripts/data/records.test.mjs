@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CAPABILITIES, INDUSTRIES, SITE_PROVENANCES } from "../../src/server/domain/listing";
 import { addressKey as appAddressKey } from "../../src/server/validation/sites";
+import { distanceKm } from "../../src/server/domain/geo";
 import { COMPANIES, OFFERS, REQUESTS, SITES } from "../seed/demo.mjs";
+import { PARKS } from "../seed/reference.mjs";
 import { parseCsv, toCsv } from "./csv.mjs";
 import * as records from "./records.mjs";
 
@@ -101,5 +103,16 @@ describe("demo data", () => {
     expect(offers.some((offer) => offer.type === "pp")).toBe(false);
     expect(offers.some((offer) => ["ldpe", "pvc"].includes(offer.type) && offer.form === "regrind")).toBe(false);
     expect(SITES.filter((entry) => entry.status === "pending").map((entry) => entry.key)).toEqual(["e"]);
+  });
+});
+
+describe("starter parks", () => {
+  it("have a source, a position in the region and their own slug and name", () => {
+    expect(new Set(PARKS.map((park) => park.slug)).size).toBe(PARKS.length);
+    expect(new Set(PARKS.map((park) => park.name)).size).toBe(PARKS.length);
+    for (const park of PARKS) {
+      expect(park.sourceNote.length, park.name).toBeGreaterThan(20);
+      expect(distanceKm(park, { latitude: 51.5, longitude: 6.6 }), park.name).toBeLessThan(25);
+    }
   });
 });

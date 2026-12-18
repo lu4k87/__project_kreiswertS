@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { PlatformMessages } from "@/i18n/platform";
 import { CAPABILITIES, INDUSTRIES } from "@/server/domain/listing";
+import { parksOfCity } from "@/server/domain/parks";
 import { apiErrorText, apiRequest, fieldErrorText, problemsByField } from "@/lib/api-client";
 import { Notice, buttonPrimary } from "@/components/ui/elements";
 import { Choice, Field, FieldGroup, Select, TextInput } from "@/components/ui/form";
@@ -16,6 +17,9 @@ type Props = { parks: { id: number; name: string; city: string }[]; t: PlatformM
 export function SiteRegistrationForm({ parks, t }: Props) {
   const router = useRouter();
   const r = t.registerSite;
+  // Only the parks of the typed city: one → chosen already, several → to choose from, none → no field (user, 2026-12-18).
+  const [city, setCity] = useState("");
+  const cityParks = parksOfCity(parks, city);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -79,19 +83,22 @@ export function SiteRegistrationForm({ parks, t }: Props) {
             <TextInput id="postalCode" name="postalCode" required maxLength={10} inputMode="numeric" autoComplete="postal-code" error={errors.postalCode} />
           </Field>
           <Field id="city" label={r.city} required error={error("city")}>
-            <TextInput id="city" name="city" required maxLength={100} autoComplete="address-level2" error={errors.city} />
+            <TextInput id="city" name="city" required maxLength={100} autoComplete="address-level2" value={city} onChange={(event) => setCity(event.target.value)} error={errors.city} />
           </Field>
         </div>
-        <Field id="parkId" label={r.park} hint={r.parkHint}>
-          <Select id="parkId" name="parkId" defaultValue="" hasHint>
-            <option value="">{r.parkNone}</option>
-            {parks.map((park) => (
-              <option key={park.id} value={park.id}>
-                {park.name}, {park.city}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {cityParks.length > 0 && (
+          <Field id="parkId" label={r.park} hint={cityParks.length === 1 ? r.parkHintOne : r.parkHint}>
+            {/* another list of parks remounts it, so a choice from the city typed before never stays */}
+            <Select key={cityParks.map((park) => park.id).join()} id="parkId" name="parkId" defaultValue={cityParks.length === 1 ? cityParks[0].id : ""} hasHint>
+              <option value="">{r.parkNone}</option>
+              {cityParks.map((park) => (
+                <option key={park.id} value={park.id}>
+                  {park.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <p className="text-[13px] leading-normal text-pretty text-muted">{r.addressNote}</p>
       </fieldset>
 

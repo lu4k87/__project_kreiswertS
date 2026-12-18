@@ -618,6 +618,20 @@ async function registration(browser) {
   const second = await open(guest, "/register/site", errors);
   await second.setViewportSize({ width: 1440, height: 900 });
   await registrationPage(second, "/register/site", 2, ["main ol[aria-label]", "main div:has(> dl)", "main section:has(form)"]);
+  // Tester note 2026-12-18: the form offered the parks of every city.
+  const parkField = second.locator("#parkId");
+  const parksFor = async (city) => {
+    await second.locator("#city").fill(city);
+    return (await parkField.count()) ? { names: (await parkField.locator("option").allInnerTexts()).slice(1), chosen: await parkField.evaluate((select) => select.value !== "") } : null;
+  };
+  check("no park field before a city is typed, and none for a city without parks", (await parkField.count()) === 0 && (await parksFor("Krefeld")) === null);
+  const [duisburg, moers] = [await parksFor("Duisburg"), await parksFor("Moers")];
+  check("Duisburg: only its own parks to choose from", duisburg?.names.length === 5 && !duisburg.chosen && duisburg.names.every((name) => /Niederrhein|logport/.test(name)) && !duisburg.names.includes("logport IV"), JSON.stringify(duisburg));
+  check("… another city brings other parks", moers?.names.length === 4 && moers.names.every((name) => !duisburg.names.includes(name)), JSON.stringify(moers));
+  await parkField.selectOption({ index: 1 });
+  const one = await parksFor("Rheinberg");
+  check("a city with one park: chosen already", one?.names.length === 1 && one.chosen, JSON.stringify(one));
+  check("… a choice never stays for another city", (await parksFor("Moers"))?.chosen === false);
   check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
   await guest.close();
 }

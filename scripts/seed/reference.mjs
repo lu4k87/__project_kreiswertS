@@ -214,6 +214,11 @@ export const CATEGORIES = [
 ];
 
 const APPROXIMATE = "Approximate centre from public descriptions of the area (2026-11-26); verify boundaries before real use.";
+/** Name from the given page, position and size read from the map (2026-12-18). */
+const named = (source) => `Name: ${source}. Approximate centre and size from OpenStreetMap (© OpenStreetMap contributors, ODbL), read 2026-12-18; verify boundaries before real use.`;
+const LOGPORT = named("duisport.de/en/logport-locations");
+const NEUKIRCHEN_VLUYN = named("neukirchen-vluyn.de, Gewerbegebiete");
+const OSM = named("OpenStreetMap");
 
 /** Industrial parks of the region. Positions are approximate centres, not surveyed boundaries (D10). */
 export const PARKS = [
@@ -221,6 +226,21 @@ export const PARKS = [
   { slug: "dieprahm", name: "Technologiepark Dieprahm", city: "Kamp-Lintfort", latitude: 51.487, longitude: 6.545, radiusM: 500, sourceNote: APPROXIMATE },
   { slug: "genend", name: "Grafschafter Gewerbepark Genend", city: "Moers", latitude: 51.468, longitude: 6.599, radiusM: 600, sourceNote: APPROXIMATE },
   { slug: "businesspark-niederrhein", name: "Businesspark Niederrhein", city: "Duisburg", latitude: 51.419, longitude: 6.683, radiusM: 600, sourceNote: APPROXIMATE },
+  { slug: "logport-i", name: "logport I Rheinhausen", city: "Duisburg", latitude: 51.3939, longitude: 6.7249, radiusM: 1000, sourceNote: LOGPORT },
+  { slug: "logport-ii", name: "logport II Wanheim", city: "Duisburg", latitude: 51.3805, longitude: 6.7314, radiusM: 400, sourceNote: LOGPORT },
+  { slug: "logport-iii", name: "logport III Hohenbudberg", city: "Duisburg", latitude: 51.3803, longitude: 6.6775, radiusM: 450, sourceNote: LOGPORT },
+  { slug: "logport-vi", name: "logport VI Walsum", city: "Duisburg", latitude: 51.5226, longitude: 6.7156, radiusM: 450, sourceNote: LOGPORT },
+  { slug: "logport-iv", name: "logport IV", city: "Kamp-Lintfort", latitude: 51.4852, longitude: 6.5555, radiusM: 300, sourceNote: LOGPORT },
+  { slug: "huelsdonk", name: "Gewerbegebiet Hülsdonk", city: "Moers", latitude: 51.4586, longitude: 6.6134, radiusM: 700, sourceNote: named("wir4.net, special print 2019 (Moers-Hülsdonk)") },
+  { slug: "eurotec", name: "Technologiepark Eurotec", city: "Moers", latitude: 51.4705, longitude: 6.6384, radiusM: 400, sourceNote: OSM },
+  { slug: "lohmannsheide", name: "Gewerbegebiet Lohmannsheide", city: "Moers", latitude: 51.4772, longitude: 6.6552, radiusM: 400, sourceNote: OSM },
+  { slug: "neukirchen-nord", name: "Gewerbegebiet Neukirchen-Nord", city: "Neukirchen-Vluyn", latitude: 51.4575, longitude: 6.581, radiusM: 500, sourceNote: NEUKIRCHEN_VLUYN },
+  { slug: "niederberg", name: "Gewerbegebiet Niederberg", city: "Neukirchen-Vluyn", latitude: 51.4415, longitude: 6.5555, radiusM: 350, sourceNote: NEUKIRCHEN_VLUYN },
+  { slug: "vluyn-sued", name: "Gewerbegebiet Vluyn-Süd", city: "Neukirchen-Vluyn", latitude: 51.4333, longitude: 6.5218, radiusM: 350, sourceNote: NEUKIRCHEN_VLUYN },
+  { slug: "rheinberger-heide", name: "Gewerbegebiet Rheinberger Heide", city: "Rheinberg", latitude: 51.5453, longitude: 6.5712, radiusM: 450, sourceNote: named("wir4.net, special print 2019") },
+  { slug: "am-schornacker", name: "Gewerbegebiet Am Schornacker", city: "Wesel", latitude: 51.6625, longitude: 6.702, radiusM: 500, sourceNote: OSM },
+  { slug: "rudolf-diesel-strasse", name: "Gewerbegebiet Rudolf-Diesel-Straße", city: "Wesel", latitude: 51.665, longitude: 6.6676, radiusM: 350, sourceNote: OSM },
+  { slug: "bucholtwelmen", name: "Industrie- und Gewerbepark Hünxe", city: "Hünxe", latitude: 51.6356, longitude: 6.6979, radiusM: 700, sourceNote: OSM },
 ];
 
 const EXAMPLE_SOURCE = "Example value, not sourced – an illustration for the prototype, not a published factor (decided 2026-11-27).";
