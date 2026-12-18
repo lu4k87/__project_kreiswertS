@@ -15,8 +15,12 @@ describe("withStartArea", () => {
     expect(start({ scope: "park" }).scope).toBe("park");
     expect(start({ parkId: "3" })).toMatchObject({ scope: "park", parkId: 3 });
   });
-  it("a site with a park, a site without a location and the administrator keep the default", () => {
-    expect(start({}, { ...campus, parkId: 1 }).scope).toBe("park");
+  it("a site in a park starts with the wider area, too: new offers of other parks are on the map at once", () => {
+    expect(start({}, { ...campus, parkId: 1 })).toMatchObject({ scope: "radius", radiusKm: 50 });
+    expect(start({ scope: "park" }, { ...campus, parkId: 1 }).scope).toBe("park");
+  });
+  it("a site without a location and the administrator keep the default", () => {
+    expect(start({}, { parkId: 1, latitude: null, longitude: null }).scope).toBe("park");
     expect(start({}, { ...campus, latitude: null }).scope).toBe("park");
     expect(start({}, null).scope).toBe("park");
   });

@@ -128,7 +128,12 @@ async function main() {
   check("regional map page answers for a guest", (await guest.get("/regional-map")).status === 200);
   check("industrial map page answers for a verified site", (await b.get("/map")).status === 200);
 
-  section("Requests on the industrial map (Level 2)");
+  section("A new offer is on the map of other sites (found 2026-12-18)");
+  const fresh = await publish(a, "Werk A", { type: "pp", quantity: 120 });
+  for (const path of ["/map", "/offers"]) check(`${path} as opened shows a site in another park the new offer`, (await b.get(path)).text.includes(`/offers/${fresh}"`));
+  check("… the own park stays a choice of the filter", !(await b.get("/map?scope=park")).text.includes(`/offers/${fresh}"`));
+  check("the new offer can be closed again", (await a.post(`/api/my/offers/${fresh}/close`, {})).status === 200);
+
   const wide = (await b.get("/api/map?scope=radius&radiusKm=25")).json;
   const ownRequestIds = (await b.get("/api/my/requests")).json.requests.map((request) => request.id);
   check("the map carries the open requests of the area", wide.requests.total > 0 && wide.requests.requests.length > 0);

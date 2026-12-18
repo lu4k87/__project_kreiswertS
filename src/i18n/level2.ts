@@ -39,7 +39,7 @@ export const level2En = {
   },
   requestSearch: {
     title: "Material requests",
-    intro: "What other sites need. Search your own industrial park first, then widen the area with the same filters.",
+    intro: "What other sites need. The search starts with 50 km around your site, nearest first.",
     resultsPark: "Open requests in",
     resultsRadius: "Open requests within",
     resultsAll: "All open requests",
@@ -322,7 +322,7 @@ export const level2De: typeof level2En = {
   },
   requestSearch: {
     title: "Materialgesuche",
-    intro: "Was andere Standorte brauchen. Zuerst im eigenen Gewerbegebiet suchen, dann das Gebiet mit denselben Filtern erweitern.",
+    intro: "Was andere Standorte brauchen. Die Suche beginnt im Umkreis von 50 km, die nächsten zuerst.",
     resultsPark: "Offene Gesuche in",
     resultsRadius: "Offene Gesuche im Umkreis von",
     resultsAll: "Alle offenen Gesuche",

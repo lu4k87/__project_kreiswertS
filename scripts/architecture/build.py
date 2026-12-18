@@ -855,7 +855,7 @@ FEATURE_GROUPS = [
          [("done", "offers · enquiries"), ("done", "listMyOffers()"), ("done", "GET /api/my/offers"), ("done", "/dashboard")]),
     ]),
     ("2", "Discovery and contact", "Level 1 · live", [
-        ("Search: own park, then wider area", "Same filters; straight-line distance; unknown positions stay in the list",
+        ("Search: 50 km around the site or own park", "Same filters; straight-line distance; unknown positions stay in the list",
          [("done", "sites · industrial_parks"), ("done", "searchOffers() · distanceKm()"), ("done", "GET /api/offers"), ("done", "/offers")]),
         ("Offer detail", "Delivery rules (risk, carriage, insurance, customs), specifications, evidence, supplier",
          [("done", "offers + parts"), ("done", "getOffer() · offerDetail()"), ("done", "GET /api/offers/[id]"), ("done", "/offers/[id]")]),
@@ -889,7 +889,7 @@ FEATURE_GROUPS = [
     ("4", "Material requests and matching", "Level 2 · part 1 · live", [
         ("Publish a material request", "L2-001 · Accepted types and forms, origin, quantity, timing, criteria, price ceiling – no offer needed",
          [("done", "requests.type_ids · form_ids · criteria"), ("done", "requestProblems() · publishRequest()"), ("done", "/api/my/requests"), ("done", "/my-requests/new · /requests/[id]")]),
-        ("Browse open requests", "L2-002 · Own park first, then a wider area with the same filters",
+        ("Browse open requests", "L2-002 · 50 km around the site or the own park, same filters",
          [("done", "requests · sites"), ("done", "searchRequests() · getRequest()"), ("done", "GET /api/requests"), ("done", "/requests · /requests/[id]")]),
         ("Respond to a request", "L2-003 · One response per site, optionally with an own active offer; the requester replies once",
          [("done", "request_responses"), ("done", "createResponse() · replyToResponse()"), ("done", "…/responses · …/reply"), ("done", "/requests/[id] · /my-requests")]),

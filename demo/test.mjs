@@ -255,7 +255,7 @@ try {
     await Promise.all([page.waitForURL(/\/offers\?.*scope=/, { timeout: 30_000 }), page.getByRole("button", { name: "Show offers" }).click()]);
     await settle();
     check(!(await page.locator("dialog[open]").waitFor({ timeout: 3_000 }).then(() => true, () => false)), "the notice opened again over the results");
-    const heading = await page.getByRole("heading", { name: /^Offers in / }).first().innerText();
+    const heading = await page.getByRole("heading", { name: /^Offers (in|within) / }).first().innerText();
     return `"${heading}"`;
   });
   for (const route of ["offers", "requests", "map", "companies", "my-offers", "my-requests", "matches", "negotiations", "exchanges", "impact", "notifications", "account"]) {

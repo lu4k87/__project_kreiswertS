@@ -47,7 +47,7 @@ const en = {
     registrationOff: "Registration is switched off in the demo.",
     uses: {
       site_a: "Publish a batch for collection",
-      site_b: "Search the own park, contact Werk A",
+      site_b: "Search the area, contact Werk A",
       site_c: "Assess a recurring supply, ask for a sample",
       site_d: "Second site of the company of Werk A",
       site_e: "What a site may do before verification",
@@ -109,7 +109,7 @@ const de: typeof en = {
     registrationOff: "Registrierung ist in der Demo abgeschaltet.",
     uses: {
       site_a: "Charge zur Abholung veröffentlichen",
-      site_b: "Im eigenen Park suchen, Werk A anfragen",
+      site_b: "Im Umkreis suchen, Werk A anfragen",
       site_c: "Wiederkehrende Lieferung bewerten, Muster anfragen",
       site_d: "Zweiter Standort der Firma von Werk A",
       site_e: "Was ein Standort vor der Prüfung darf",
