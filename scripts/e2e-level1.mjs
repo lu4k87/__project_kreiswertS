@@ -369,6 +369,16 @@ async function main() {
   check("review: a site set back to pending cannot change its published offer", (await e.put(`/api/my/offers/${draftE}`, { ...hdpeOffcuts, deliveryOptions: [{ term: "exw", namedPlace: "Standort E, Duisburg" }], quantity: 1, expectedRevision: 2 })).json.error === "NOT_VERIFIED");
   check("… and its offer is out of discovery while the site is not verified", !(await a.get("/api/offers?scope=radius&radiusKm=100")).json.offers.some((offer) => offer.id === draftE) && (await a.get(`/api/offers/${draftE}`)).status === 404);
   check("… until it is verified again", (await admin.post(`/api/admin/sites/${siteE.id}/verification`, { status: "verified", note: "Fiktiver Standort, im Test geprüft." })).status === 200 && (await a.get(`/api/offers/${draftE}`)).status === 200);
+  // Found 2026-12-18: a site verified without coordinates was missing on every map, with all its offers.
+  const verifyE = (body) => admin.post(`/api/admin/sites/${siteE.id}/verification`, { status: "verified", note: "Fiktiver Standort, im Test geprüft.", ...body });
+  const parkE = catalogue.parks.find((entry) => entry.name.includes("Businesspark"));
+  const placeE = async () => (await a.get("/api/map?scope=radius&radiusKm=50")).json.sites.find((site) => site.offerIds.includes(draftE));
+  check("verified without coordinates, a site in a park is placed at the park's centre", (await verifyE({ latitude: null, longitude: null })).status === 200 && (await placeE())?.latitude === 51.419 && (await placeE())?.longitude === 6.683, JSON.stringify(await placeE()));
+  await db.query("update sites set park_id = null where id = $1", [siteE.id]);
+  check("outside a park the position is required", (await verifyE({ latitude: null, longitude: null })).json?.reason === "COORDINATES_REQUIRED");
+  check("… a given one is stored, and declining or resetting needs none", (await verifyE({ latitude: 51.43, longitude: 6.7 })).status === 200 && (await placeE())?.latitude === 51.43 && (await admin.post(`/api/admin/sites/${siteE.id}/verification`, { status: "pending", note: "Test.", latitude: null, longitude: null })).status === 200);
+  await db.query("update sites set park_id = $2 where id = $1", [siteE.id, parkE.id]);
+  check("… verified again in its park", (await verifyE({})).status === 200 && Boolean(await placeE()));
   check("the administrator cannot create or publish offers", (await admin.post("/api/my/offers", hdpeOffcuts)).status === 403);
   check("the administrator can read listings but not enquire", (await admin.get("/api/offers")).status === 200 && (await admin.post(`/api/offers/${offerB}/enquiries`, { topic: "other", message: "Anfrage der Administration." })).status === 403);
   // Review 2026-11-28: all eleven Incoterms 2020 rules or none – each is stored with its version for later editions.

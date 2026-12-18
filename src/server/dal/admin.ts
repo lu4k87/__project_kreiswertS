@@ -7,6 +7,7 @@ import { AccessError, requireAdmin, type Viewer } from "../access";
 import { db } from "../db/client";
 import { auth_users } from "../db/auth-schema";
 import { companies, history, industrialParks, sites } from "../db/schema";
+import { coordinatesOf } from "../domain/geo";
 import { VERIFICATION_STATUSES, canTransition, verificationFlow, type VerificationStatus } from "../domain/status";
 import type { SiteReviewQuery, VerificationDecision } from "../validation/sites";
 
@@ -120,7 +121,9 @@ export async function listSitesForReview(viewer: Viewer, query: SiteReviewQuery)
 
 /**
  * Record a verification decision (L1-003): status, reviewer, time and note, plus a row in the audit trail.
- * Declining needs a note so the site learns why. Coordinates looked up by the reviewer can be stored with it.
+ * Declining needs a note so the site learns why. Coordinates looked up by the reviewer can be stored with it. A
+ * verified site always has a position, else it and its offers are missing on every map (found 2026-12-18): without
+ * one it gets the centre of its industrial park; outside the known parks the reviewer has to enter it.
  */
 export async function decideVerification(viewer: Viewer, siteId: number, decision: VerificationDecision): Promise<{ id: number; status: VerificationStatus }> {
   const admin = requireAdmin(viewer);
@@ -130,7 +133,7 @@ export async function decideVerification(viewer: Viewer, siteId: number, decisio
     throw new AccessError("CONFLICT", { reason: "COORDINATES_INCOMPLETE" });
   }
   return db.transaction(async (tx) => {
-    const [site] = await tx.select({ status: sites.verificationStatus, companyId: sites.companyId }).from(sites).where(eq(sites.id, siteId)).for("update");
+    const [site] = await tx.select({ status: sites.verificationStatus, companyId: sites.companyId, parkId: sites.parkId, latitude: sites.latitude, longitude: sites.longitude }).from(sites).where(eq(sites.id, siteId)).for("update");
     if (!site) throw new AccessError("NOT_FOUND");
     const from = site.status as VerificationStatus;
     const statusChanges = from !== decision.status;
@@ -138,6 +141,13 @@ export async function decideVerification(viewer: Viewer, siteId: number, decisio
     // A closed account (src/server/dal/account.ts) has no login any more: its site must not return to directory and map.
     const [login] = await tx.select({ id: auth_users.id }).from(auth_users).where(eq(auth_users.site_id, siteId));
     if (!login && decision.status !== "declined") throw new AccessError("CONFLICT", { reason: "ACCOUNT_CLOSED" });
+    let position = coordinatesOf(coordinatesGiven ? { latitude: decision.latitude ?? null, longitude: decision.longitude ?? null } : site);
+    if (!position && decision.status === "verified") {
+      if (site.parkId !== null) {
+        [position] = await tx.select({ latitude: industrialParks.latitude, longitude: industrialParks.longitude }).from(industrialParks).where(eq(industrialParks.id, site.parkId));
+      }
+      if (!position) throw new AccessError("CONFLICT", { reason: "COORDINATES_REQUIRED" });
+    }
     await tx
       .update(sites)
       .set({
@@ -145,7 +155,8 @@ export async function decideVerification(viewer: Viewer, siteId: number, decisio
         verificationNote: decision.note,
         verifiedBy: admin.userId,
         verifiedAt: new Date(),
-        ...(coordinatesGiven ? { latitude: decision.latitude ?? null, longitude: decision.longitude ?? null } : {}),
+        latitude: position?.latitude ?? null,
+        longitude: position?.longitude ?? null,
         updatedAt: new Date(),
       })
       .where(eq(sites.id, siteId));

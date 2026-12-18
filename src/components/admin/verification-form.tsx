@@ -10,9 +10,10 @@ import { apiErrorText, apiRequest } from "@/lib/api-client";
 import { buttonPrimary, buttonQuiet, buttonSecondary } from "@/components/ui/elements";
 import { Field, TextArea, TextInput } from "@/components/ui/form";
 
-type Props = { siteId: number; status: VerificationStatus; note: string | null; latitude: number | null; longitude: number | null; t: PlatformMessages };
+/** `hasPark`: an empty position is filled in by the server (centre of the park); without a park it is required. */
+type Props = { siteId: number; hasPark: boolean; status: VerificationStatus; note: string | null; latitude: number | null; longitude: number | null; t: PlatformMessages };
 
-export function VerificationForm({ siteId, status, note: initialNote, latitude, longitude, t }: Props) {
+export function VerificationForm({ siteId, hasPark, status, note: initialNote, latitude, longitude, t }: Props) {
   const router = useRouter();
   const a = t.admin;
   const [note, setNote] = useState(initialNote ?? "");
@@ -45,14 +46,14 @@ export function VerificationForm({ siteId, status, note: initialNote, latitude, 
         <TextArea id={`note-${siteId}`} value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={2} hasHint autoComplete="off" />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id={`lat-${siteId}`} label={`${a.latitude} (${t.common.optional})`}>
+        <Field id={`lat-${siteId}`} label={hasPark ? `${a.latitude} (${t.common.optional})` : a.latitude}>
           <TextInput id={`lat-${siteId}`} inputMode="decimal" value={lat} onChange={(event) => setLat(event.target.value)} autoComplete="off" />
         </Field>
-        <Field id={`lon-${siteId}`} label={`${a.longitude} (${t.common.optional})`}>
+        <Field id={`lon-${siteId}`} label={hasPark ? `${a.longitude} (${t.common.optional})` : a.longitude}>
           <TextInput id={`lon-${siteId}`} inputMode="decimal" value={lon} onChange={(event) => setLon(event.target.value)} autoComplete="off" />
         </Field>
       </div>
-      <p className="text-[13px] leading-normal text-muted">{a.coordinatesHint}</p>
+      <p className="text-[13px] leading-normal text-muted">{hasPark ? a.coordinatesHintPark : a.coordinatesHint}</p>
       {error && (
         <p role="alert" className="text-[13px] font-medium text-danger">
           {error}

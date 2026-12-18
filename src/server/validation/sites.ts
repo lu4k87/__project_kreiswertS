@@ -59,7 +59,7 @@ export type SiteProfile = z.infer<typeof siteProfile>;
 export const verificationDecision = z.object({
   status: z.enum(VERIFICATION_STATUSES),
   note: nullable(paragraph(1000)),
-  /** Coordinates the reviewer looked up; both or none. Omitted → the stored ones stay. */
+  /** Coordinates the reviewer looked up; both or none. Omitted → the stored ones stay. Verified without any → centre of the park. */
   latitude: nullable(z.number().min(-90).max(90)).optional(),
   longitude: nullable(z.number().min(-180).max(180)).optional(),
 });

@@ -79,7 +79,7 @@ export default async function VerificationPage({ searchParams }: Props) {
                   ]}
                 />
                 <div className="grid gap-4">
-                  <VerificationForm key={`${site.id}-${site.status}`} siteId={site.id} status={site.status} note={site.note} latitude={site.latitude} longitude={site.longitude} t={p} />
+                  <VerificationForm key={`${site.id}-${site.status}`} siteId={site.id} hasPark={site.parkName !== null} status={site.status} note={site.note} latitude={site.latitude} longitude={site.longitude} t={p} />
                   <div>
                     <h3 className="text-lg leading-tight font-semibold">{a.history}</h3>
                     {site.history.length === 0 ? (
