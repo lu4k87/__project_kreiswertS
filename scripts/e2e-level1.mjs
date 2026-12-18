@@ -127,7 +127,7 @@ async function main() {
   const publicMap = await guest.get("/api/public/map?include=contact,address,quantity&scope=all");
   check("public map answers without login", publicMap.status === 200 && publicMap.json.parks.length >= 3);
   const publicText = publicMap.text;
-  const privateMarkers = ["@", "contact", "street", "Musterstraße", "Beispielweg", "postal", "quantity", "price", "+49", "51.5131", "6.5672", "vat"];
+  const privateMarkers = ["@", "contact", "street", "Musterstraße", "Beispielweg", "postal", "quantity", "price", "+49", "51.5147", "6.5512", "vat"];
   const leaked = privateMarkers.filter((marker) => publicText.toLowerCase().includes(marker.toLowerCase()));
   check("public map contains no contact, address, quantity, price or site coordinates (NT-L1-020)", leaked.length === 0, `found: ${leaked.join(", ")}`);
   check("public pathways are all labelled simulated (AT-L1-020)", publicMap.json.pathways.length === 5 && publicMap.json.pathways.every((p) => p.simulated === true));
@@ -192,7 +192,7 @@ async function main() {
   const wider = (await b.get(`/api/offers?scope=radius&radiusKm=10&${filters}`)).json;
   const foundA = wider.offers.find((offer) => offer.id === offerA);
   check("wider search with the same filters finds A's 300 kg offer (AT-L1-014)", Boolean(foundA) && wider.offers.every((offer) => offer.type.key === "hdpe" && offer.form.key === "sheet"));
-  check("with its straight-line distance from Site B", foundA?.distanceKm > 5 && foundA?.distanceKm < 6, `distance ${foundA?.distanceKm}`);
+  check("with its straight-line distance from Site B", foundA?.distanceKm > 6 && foundA?.distanceKm < 7, `distance ${foundA?.distanceKm}`);
   check("sorted by distance, nearest first", wider.offers.every((offer, index) => index === 0 || (wider.offers[index - 1].distanceKm ?? Infinity) <= (offer.distanceKm ?? Infinity)));
   check("the card tells a one-off collection batch apart (AT-L1-015)", foundA?.frequency === "one_time" && foundA?.deliveryTerms.join() === "exw,fca");
   check("delivered-only filter omits the collection-only batch (AT-L1-009)", !(await b.get(`/api/offers?scope=radius&radiusKm=10&typeId=${typeId("hdpe")}&delivery=delivered`)).json.offers.some((offer) => offer.id === offerA));
@@ -359,7 +359,7 @@ async function main() {
   const siteE = review.find((site) => site.name === "Standort E");
   check("the review list opens with the sites that are waiting, and counts every status", review.every((site) => site.status === "pending") && Boolean(siteE) && reviewList.counts.pending === 1 && reviewList.counts.verified === SITES.filter((site) => site.status === "verified").length, JSON.stringify(reviewList.counts));
   check("declining needs a note", (await admin.post(`/api/admin/sites/${siteE.id}/verification`, { status: "declined" })).status === 409);
-  const verify = await admin.post(`/api/admin/sites/${siteE.id}/verification`, { status: "verified", note: "Fiktiver Standort, im Test geprüft.", latitude: 51.4192, longitude: 6.6834 });
+  const verify = await admin.post(`/api/admin/sites/${siteE.id}/verification`, { status: "verified", note: "Fiktiver Standort, im Test geprüft.", latitude: 51.4296, longitude: 6.6977 });
   check("the administrator verifies Site E and enters its position", verify.status === 200, verify.text.slice(0, 200));
   const verifiedList = (await admin.get("/api/admin/sites?status=verified")).json;
   check("reviewer, time and audit trail are recorded (X-04)", verifiedList.sites.find((site) => site.id === siteE.id).history[0]?.to === "verified" && verifiedList.sites.every((site) => site.status === "verified"));
@@ -373,7 +373,7 @@ async function main() {
   const verifyE = (body) => admin.post(`/api/admin/sites/${siteE.id}/verification`, { status: "verified", note: "Fiktiver Standort, im Test geprüft.", ...body });
   const parkE = catalogue.parks.find((entry) => entry.name.includes("Businesspark"));
   const placeE = async () => (await a.get("/api/map?scope=radius&radiusKm=50")).json.sites.find((site) => site.offerIds.includes(draftE));
-  check("verified without coordinates, a site in a park is placed at the park's centre", (await verifyE({ latitude: null, longitude: null })).status === 200 && (await placeE())?.latitude === 51.419 && (await placeE())?.longitude === 6.683, JSON.stringify(await placeE()));
+  check("verified without coordinates, a site in a park is placed at the park's centre", (await verifyE({ latitude: null, longitude: null })).status === 200 && (await placeE())?.latitude === 51.429 && (await placeE())?.longitude === 6.697, JSON.stringify(await placeE()));
   await db.query("update sites set park_id = null where id = $1", [siteE.id]);
   check("outside a park the position is required", (await verifyE({ latitude: null, longitude: null })).json?.reason === "COORDINATES_REQUIRED");
   check("… a given one is stored, and declining or resetting needs none", (await verifyE({ latitude: 51.43, longitude: 6.7 })).status === 200 && (await placeE())?.latitude === 51.43 && (await admin.post(`/api/admin/sites/${siteE.id}/verification`, { status: "pending", note: "Test.", latitude: null, longitude: null })).status === 200);

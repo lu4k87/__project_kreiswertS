@@ -222,10 +222,10 @@ const OSM = named("OpenStreetMap");
 
 /** Industrial parks of the region. Positions are approximate centres, not surveyed boundaries (D10). */
 export const PARKS = [
-  { slug: "nord-kamperbruch", name: "Gewerbegebiet Nord-Kamperbruch", city: "Kamp-Lintfort", latitude: 51.5125, longitude: 6.566, radiusM: 700, sourceNote: APPROXIMATE },
+  { slug: "nord-kamperbruch", name: "Gewerbegebiet Nord-Kamperbruch", city: "Kamp-Lintfort", latitude: 51.5141, longitude: 6.55, radiusM: 450, sourceNote: OSM },
   { slug: "dieprahm", name: "Technologiepark Dieprahm", city: "Kamp-Lintfort", latitude: 51.487, longitude: 6.545, radiusM: 500, sourceNote: APPROXIMATE },
   { slug: "genend", name: "Grafschafter Gewerbepark Genend", city: "Moers", latitude: 51.468, longitude: 6.599, radiusM: 600, sourceNote: APPROXIMATE },
-  { slug: "businesspark-niederrhein", name: "Businesspark Niederrhein", city: "Duisburg", latitude: 51.419, longitude: 6.683, radiusM: 600, sourceNote: APPROXIMATE },
+  { slug: "businesspark-niederrhein", name: "Businesspark Niederrhein", city: "Duisburg", latitude: 51.4294, longitude: 6.6973, radiusM: 450, sourceNote: named("public descriptions of the area (Duisburg-Asterlagen)") },
   { slug: "logport-i", name: "logport I Rheinhausen", city: "Duisburg", latitude: 51.3939, longitude: 6.7249, radiusM: 1000, sourceNote: LOGPORT },
   { slug: "logport-ii", name: "logport II Wanheim", city: "Duisburg", latitude: 51.3805, longitude: 6.7314, radiusM: 400, sourceNote: LOGPORT },
   { slug: "logport-iii", name: "logport III Hohenbudberg", city: "Duisburg", latitude: 51.3803, longitude: 6.6775, radiusM: 450, sourceNote: LOGPORT },

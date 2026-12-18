@@ -27,7 +27,7 @@ export const COMPANIES = [
 export const SITES = [
   {
     key: "a", company: "musterplast", name: "Werk A", industry: "manufacturing", park: "nord-kamperbruch", status: "verified",
-    street: "Musterstraße 1", postalCode: "47475", city: "Kamp-Lintfort", latitude: 51.5131, longitude: 6.5672,
+    street: "Musterstraße 1", postalCode: "47475", city: "Kamp-Lintfort", latitude: 51.5147, longitude: 6.5512,
     description: "Fiktiver Hersteller technischer Kunststoffteile (Standort A der Nutzerszenarien).",
     capabilities: ["cutting"], username: "site_a", contact: "Kontakt Werk A",
   },
@@ -58,7 +58,7 @@ export const SITES = [
   },
   {
     key: "f", company: "platzhalter", name: "Lager F", industry: "logistics", park: "businesspark-niederrhein", status: "verified",
-    street: "Platzhalterweg 6", postalCode: "47228", city: "Duisburg", latitude: 51.4205, longitude: 6.6812,
+    street: "Platzhalterweg 6", postalCode: "47228", city: "Duisburg", latitude: 51.4309, longitude: 6.6955,
     description: "Fiktives Logistiklager: Stretchfolie aus dem Warenumschlag, zweite Quelle für die gemeinsame Sammlung (Fall B).",
     capabilities: ["sorting"], username: "site_f", contact: "Kontakt Lager F",
   },
@@ -76,19 +76,19 @@ export const SITES = [
   },
   {
     key: "i", company: "vorlage", name: "Compoundierwerk I", industry: "recycling", park: "nord-kamperbruch", status: "verified",
-    street: "Vorlagenallee 9", postalCode: "47475", city: "Kamp-Lintfort", latitude: 51.5112, longitude: 6.5641,
+    street: "Vorlagenallee 9", postalCode: "47475", city: "Kamp-Lintfort", latitude: 51.5128, longitude: 6.5481,
     description: "Fiktiver Compoundeur: regranuliert ABS und PS aus der Produktion und verkauft das Regranulat weiter.",
     capabilities: ["regranulation", "compounding"], username: "site_i", contact: "Kontakt Compoundierwerk I",
   },
   {
     key: "j", company: "entwurf", name: "Standort J", industry: "packaging", park: "businesspark-niederrhein", status: "verified",
-    street: "Entwurfstraße 10", postalCode: "47228", city: "Duisburg", latitude: 51.4178, longitude: 6.6858,
+    street: "Entwurfstraße 10", postalCode: "47228", city: "Duisburg", latitude: 51.4282, longitude: 6.7001,
     description: "Fiktiver Verpackungshersteller: PET-Stanzgitter aus dem Tiefziehen, sucht LLDPE-Mahlgut für Folien (Fall B).",
     capabilities: [], username: "site_j", contact: "Kontakt Standort J",
   },
   {
     key: "k", company: "skizze", name: "Werk K", industry: "manufacturing", park: "nord-kamperbruch", status: "verified",
-    street: "Skizzenweg 11", postalCode: "47475", city: "Kamp-Lintfort", latitude: 51.514, longitude: 6.5629,
+    street: "Skizzenweg 11", postalCode: "47475", city: "Kamp-Lintfort", latitude: 51.5156, longitude: 6.5469,
     description: "Fiktiver Gerätehersteller: ABS-Gehäuse aus Fehlchargen und gemischte Teile aus der Demontage (Fall E).",
     capabilities: [], username: "site_k", contact: "Kontakt Werk K",
   },
