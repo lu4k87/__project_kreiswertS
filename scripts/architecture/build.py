@@ -601,8 +601,9 @@ h3{font-size:20px;line-height:1.25;margin:0;font-weight:650;text-wrap:balance}
 .ic{inline-size:28px;block-size:28px;flex:none;padding:6px;box-sizing:content-box;border-radius:8px;background:var(--mint);color:var(--ink)}
 section{margin-top:64px}
 section>p.intro{margin:0 0 24px;text-wrap:pretty}
-/* comfortable line length for running text */
-.lead,section>p.intro,.tfewer p,.setup>p{max-inline-size:64ch}
+/* running text ends on the same right edge as the content below: short = full width, long (.cols) = two columns (text-format §3) */
+.cols{columns:2 28em;column-gap:32px;orphans:2;widows:2}
+.leads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}.leads .all{grid-column:1/-1}
 /* justified prose: long paragraphs in wide columns only; text with code stays ragged (code does not break and tears gaps), narrow screens too (text-format §4) */
 @media (min-width:60em){:is(.lead,section>p.intro,figure>figcaption,.tfewer p,.comp>p):not(:has(code)){text-align:justify;hyphens:auto}}
 .stack{display:grid;grid-template-columns:1.15fr 1fr 1.25fr .95fr;gap:16px;margin-top:8px}
@@ -702,9 +703,15 @@ a{color:inherit;text-underline-offset:3px}
 .tkinds .kpi p{margin:4px 0 0;font-size:15px;line-height:1.5;text-wrap:pretty}
 .tfewer{margin-top:24px;display:grid;gap:8px}.tfewer p{margin:0;text-wrap:pretty}
 .tsub{margin:48px 0 8px}
-.terms{margin:16px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px}.terms dt{font-weight:650}.terms dd{margin:2px 0 0;font-size:15px;line-height:1.5;text-wrap:pretty}
+.terms{margin:16px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.term{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0}.term h4{font-size:18px;line-height:1.3;margin:0 0 12px;font-weight:650;text-wrap:balance}
+.term dl{margin:0;display:grid;grid-row:span 3;grid-template-rows:subgrid}.term dl>div{border-top:1px solid var(--line);padding-block:12px}.term dl>div:last-child{padding-bottom:0}
+.term dt{font-weight:600}.term dd{margin:2px 0 0;font-size:15px;line-height:1.5;text-wrap:pretty}
+.sk{display:block;inline-size:100%;max-inline-size:340px;block-size:auto;margin:0 auto 16px;fill:none;stroke:var(--line-strong);stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
+.sk rect{fill:var(--zone)}.sk .on rect,.sk path.on{fill:var(--t);stroke:color-mix(in srgb,var(--c) 45%,var(--line))}.sk path:not(.on):not(.ln){stroke:var(--muted)}
+.sk text{fill:var(--ink);stroke:none;font-size:13px;text-anchor:middle}.sk .cap{font-size:12px}.sk .l text{text-anchor:start}.sk .b{font-weight:600}
 .errs{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px;font-size:15px;line-height:1.4}.errs li{display:flex;gap:10px;align-items:baseline}.errs b{font:700 14px/1.4 ui-monospace,"SF Mono",Menlo,monospace}
-@media (max-width:900px){.terms,.errs{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.terms,.errs{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1000px){.terms,.errs{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:660px){.terms,.errs{grid-template-columns:minmax(0,1fr)}.term,.term dl{grid-row:auto;grid-template-rows:none}}
 .bar{block-size:8px;border-radius:4px;background:var(--line);overflow:hidden;inline-size:100%}
 .bar i{display:block;block-size:100%;background:var(--ok)}
 .bar.big{block-size:12px;margin-top:6px}
@@ -795,7 +802,7 @@ text{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 .tn{font:650 14px ui-monospace,"SF Mono",Menlo,monospace;fill:var(--ink)}
 .tf{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;fill:var(--ink)}
 .rl{stroke:var(--line);stroke-width:1}
-@media (max-width:900px){.stack,.rules,.ways,.two,.cmds,.roles,.osgrid{grid-template-columns:minmax(0,1fr)}.osb{grid-row:auto;grid-template-rows:auto}.ossteps{grid-row:auto;grid-template-rows:none;gap:16px}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:36px}}
+@media (max-width:900px){.leads,.stack,.rules,.ways,.two,.cmds,.roles,.osgrid{grid-template-columns:minmax(0,1fr)}.osb{grid-row:auto;grid-template-rows:auto}.ossteps{grid-row:auto;grid-template-rows:none;gap:16px}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:36px}}
 @media (max-width:1100px){.rules.four{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.rules.four{grid-template-columns:minmax(0,1fr)}.wrap{padding:32px 16px 48px}.steps{grid-template-columns:minmax(0,1fr)}h1{font-size:30px}h2{font-size:24px}.lead{font-size:17px}th,td{padding:8px 12px}}
 @media print{.scroll{overflow:visible}}
 """
@@ -830,49 +837,96 @@ def rows(data, mono_first=True):
 
 # ---------- terms explained (section 01, for readers without a software background) ----------
 
+# One card per topic: heading, small sketch, three terms.
 TERMS = [
-    ("Server",
-     "The computer on which the platform runs. It answers the requests of the browsers."),
-    ("Frontend",
-     "Everything users see and operate: pages, buttons, forms."),
-    ("Backend",
-     "The part on the server that users do not see: checks, rules, data."),
-    ("Request",
-     "A message from the browser to the server, for example “show the offers”. A material request is something else: an entry in which a site looks for material."),
-    ("API",
-     "Fixed addresses through which the page fetches data from the server or sends data to it. They all start with /api."),
-    ("Endpoint",
-     "A single address of the API with a defined task."),
-    ("JSON",
-     "A simple text format in which browser and server exchange data."),
-    ("Function (in the code)",
-     "A named piece of program code with one task, for example searchOffers()."),
-    ("Component",
-     "A reusable building block of a page, for example the card that shows an offer."),
-    ("Database table",
-     "Data is stored in tables. One row is one entry, for example an offer. One column is one detail, for example its quantity."),
-    ("Schema",
-     "A description of data: which fields exist and which values are allowed."),
-    ("Data Access Layer (DAL)",
-     "The only part of the server that reads and changes data. It checks the access rights first."),
-    ("Session cookie",
-     "A small entry in the browser by which the server recognises a logged-in user."),
-    ("Site",
-     "A physical location of a company. Each account belongs to one site."),
-    ("Role",
-     "Guest, site or administrator. The role determines what someone may see and do."),
-    ("Revision",
-     "The version number of an entry. It shows whether the entry has been changed in the meantime."),
-    ("Build",
-     "The step that turns the source code into the finished app."),
-    ("CO₂e",
-     "The climate effect of all greenhouse gases, converted into an amount of CO₂."),
+    ("The two sides of the app", "sides", [
+        ("Server",
+         "The computer on which the platform runs. It answers the requests of the browsers."),
+        ("Frontend",
+         "Everything users see and operate: pages, buttons, forms."),
+        ("Backend",
+         "The part on the server that users do not see: checks, rules, data."),
+    ]),
+    ("How both sides exchange data", "talk", [
+        ("Request",
+         "A message from the browser to the server, for example “show the offers”. A material request is something else: an entry in which a site looks for material."),
+        ("API",
+         "Fixed addresses through which the page fetches data from the server or sends data to it. They all start with /api."),
+        ("Endpoint",
+         "A single address of the API with a defined task."),
+    ]),
+    ("The form of the data", "table", [
+        ("JSON",
+         "A simple text format in which browser and server exchange data."),
+        ("Database table",
+         "Data is stored in tables. One row is one entry, for example an offer. One column is one detail, for example its quantity."),
+        ("Schema",
+         "A description of data: which fields exist and which values are allowed."),
+    ]),
+    ("Who may do what", "access", [
+        ("Session cookie",
+         "A small entry in the browser by which the server recognises a logged-in user."),
+        ("Role",
+         "Guest, site or administrator. The role determines what someone may see and do."),
+        ("Data Access Layer (DAL)",
+         "The only part of the server that reads and changes data. It checks the access rights first."),
+    ]),
+    ("From code to app", "build", [
+        ("Function (in the code)",
+         "A named piece of program code with one task, for example searchOffers()."),
+        ("Component",
+         "A reusable building block of a page, for example the card that shows an offer."),
+        ("Build",
+         "The step that turns the source code into the finished app."),
+    ]),
+    ("Terms of the platform", "sites", [
+        ("Site",
+         "A physical location of a company. Each account belongs to one site."),
+        ("Revision",
+         "The version number of an entry. It shows whether the entry has been changed in the meantime."),
+        ("CO₂e",
+         "The climate effect of all greenhouse gases, converted into an amount of CO₂."),
+    ]),
 ]
 
 
+def sk_box(x, y, w, label, cls="", h=30):
+    return (f'<g class="{cls}"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="5"/>'
+            f'<text x="{x + w / 2:g}" y="{y + h / 2 + 4.5:g}">{e(label)}</text></g>')
+
+
+def sk_arrow(x1, y1, x2, y2):
+    """Straight arrow with an open head; horizontal unless y differs."""
+    d = 5 if x2 > x1 else -5
+    return f'<path d="M{x1} {y1}L{x2} {y2}M{x2 - d} {y2 - 4}L{x2} {y2}l{-d} 4"/>'
+
+
+# Sketches only repeat what the terms below say, so they are hidden from screen readers.
+SKETCHES = {
+    "sides": sk_box(0, 21, 112, "Frontend", "on c-fe") + sk_arrow(118, 36, 182, 36) + sk_box(188, 21, 112, "Backend", "on c-app")
+    + '<text class="cap" x="56" y="13">Browser</text><text class="cap" x="244" y="13">Server</text>',
+    "talk": sk_box(0, 14, 84, "Browser", "", 44) + sk_arrow(90, 26, 188, 26) + sk_arrow(188, 48, 90, 48)
+    + sk_box(194, 14, 106, "/api/offers", "on c-app", 44)
+    + '<text class="cap" x="139" y="18">Request</text><text class="cap" x="139" y="64">Answer</text>',
+    "table": '<rect x="0" y="4" width="300" height="60" rx="5"/><path class="on c-db" d="M5 4H295a5 5 0 0 1 5 5V24H0V9a5 5 0 0 1 5-5Z"/>'
+    '<path class="ln" d="M0 24H300M0 44H300M170 4V64"/>'
+    '<g class="l"><text class="b" x="12" y="18.5">Offer</text><text class="b" x="182" y="18.5">Quantity</text>'
+    '<text x="12" y="38.5">Steel</text><text x="182" y="38.5">2 t</text><text x="12" y="58.5">Wood</text><text x="182" y="58.5">500 kg</text></g>',
+    "access": sk_box(0, 21, 64, "Cookie", "on c-auth") + sk_arrow(67, 36, 79, 36) + sk_box(82, 21, 58, "Role", "on c-auth")
+    + sk_arrow(143, 36, 155, 36) + sk_box(158, 21, 58, "DAL", "on c-dal") + sk_arrow(219, 36, 231, 36) + sk_box(234, 21, 66, "Data", "on c-db"),
+    "build": sk_box(0, 21, 80, "Code") + sk_arrow(86, 36, 104, 36) + sk_box(110, 21, 80, "Build") + sk_arrow(196, 36, 214, 36)
+    + sk_box(220, 21, 80, "App", "on c-app"),
+    "sites": sk_box(0, 21, 124, "Company") + '<path d="M124 36H162M190 17H176a14 14 0 0 0-14 14V41a14 14 0 0 0 14 14H190"/>'
+    + sk_box(190, 3, 110, "Site 1", "", 28) + sk_box(190, 41, 110, "Site 2", "", 28),
+}
+
+
 def terms_section():
-    return ('<h3 class="tsub" id="terms">Terms explained</h3><dl class="card terms">'
-            + "".join(f'<div><dt>{e(t)}</dt><dd>{e(d)}</dd></div>' for t, d in TERMS) + '</dl>')
+    return ('<h3 class="tsub" id="terms">Terms explained</h3><div class="terms">'
+            + "".join(f'<div class="card term"><h4>{e(t)}</h4>'
+                      f'<svg class="sk" viewBox="-1 -1 302 74" aria-hidden="true">{SKETCHES[k]}</svg><dl>'
+                      + "".join(f'<div><dt>{e(n)}</dt><dd>{e(d)}</dd></div>' for n, d in ts) + '</dl></div>'
+                      for t, k, ts in TERMS) + '</div>')
 
 
 # Sections: feature progress, components in detail, API by feature.
@@ -1437,14 +1491,14 @@ def page():
              '</div></div></div><main class="wrap">')
     H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-12-18</p>'
              '<h1>How the platform works – and how to extend it</h1>'
-             '<p class="lead">KreiswertS is a marketplace for leftover materials: companies offer what they no longer need, others look for what '
+             '<div class="leads"><p class="lead">KreiswertS is a marketplace for leftover materials: companies offer what they no longer need, others look for what '
              'they can use. This page explains how the software behind it is built. Each section starts with a plain explanation, '
              'followed by the details for developers.</p><p class="lead">The platform was built in two steps. <b>Level 1</b> covers '
              'company accounts, offers, search and map. <b>Level 2</b> adds material requests, matching, negotiations, exchanges, '
              'assessments, contracts and simulated payments. Both are finished, except for the legal pages, which are still '
              'drafts.</p>'
-             '<p class="lead">Try it: <a href="https://lu4k87.github.io/web_kreiswerts/app/">live demo</a> (technical background: <code>demo/README.md</code>). The unchanged app runs there entirely in the '
-             'browser, with fictional companies and ready-made logins.</p>'
+             '<p class="lead all">Try it: <a href="https://lu4k87.github.io/web_kreiswerts/app/">live demo</a> (technical background: <code>demo/README.md</code>). The unchanged app runs there entirely in the '
+             'browser, with fictional companies and ready-made logins.</p></div>'
              '<div class="stack">'
              '<div class="card c-app"><p class="k"><i class="dot"></i>Language · framework</p><p class="v">TypeScript · Next.js 16<span>The basis of pages and server</span></p></div>'
              '<div class="card c-fe"><p class="k"><i class="dot"></i>Interface</p><p class="v">React 19 · Tailwind v4<span>What users see, in German and English</span></p></div>'
@@ -1485,8 +1539,8 @@ def page():
 
     # 2 features
     H.append('<section aria-labelledby="s2">' + h2("02", "grid", "Features and progress", "s2"))
-    H.append('<p class="intro">The table lists all features. The columns show whether the parts a feature needs are finished: data storage, server '
-             'logic, API and page. Below the symbols are the names used in the code; numbers such as L2-001 refer to the '
+    H.append('<p class="intro cols">The table lists all features. The columns show whether the parts a feature needs are finished: data storage, server '
+             'logic, API and page. Below the symbols are the names used in the code; numbers such as L2\u2011001 refer to the '
              'requirements list. Sources: <code>docs/FEATURES.md</code>, <code>docs/FRONTEND.md</code> and the code as of '
              '2026-12-18.</p>')
     H.append(feature_section() + '</section>')
@@ -1542,7 +1596,7 @@ def page():
 
     # 6 API
     H.append('<section aria-labelledby="s6">' + h2("06", "api", "The API, sorted by feature", "s6"))
-    H.append('<p class="intro">This section is a reference for developers. Each row is one address with a defined task: who may use it, what is sent '
+    H.append('<p class="intro cols">This section is a reference for developers. Each row is one address with a defined task: who may use it, what is sent '
              'and what comes back. <b>GET</b> reads data, <b>POST</b> creates something or triggers a step, <b>PUT</b> saves changes'
              ' and <b>DELETE</b> deletes. The code is in <code>src/app/api/</code>; the login addresses come from the library Better'
              ' Auth.</p>')
@@ -1560,7 +1614,7 @@ def page():
     H.append('<section aria-labelledby="s8">' + h2("08", "db", "The database", "s8"))
     k = kind_counts()
     total, auth = sum(k.values()), k.get("login", 0)
-    H.append('<p class="intro">' + L(
+    H.append('<p class="intro cols">' + L(
         f"The database has {total} tables: {total - auth} for the platform and {auth} for the login. Most data belongs to a site "
         "(<code>sites</code>), for example its offers and requests. Short lists such as delivery options are stored directly with "
         "the entry. Earlier versions of offers, requests, exchanges, contracts and site checks are kept in the table "
@@ -1584,7 +1638,7 @@ def page():
              'simulated examples · no label: main content. The overview is created automatically from the files '
              '<code>schema.ts</code> and <code>auth-schema.ts</code>.</figcaption></figure>')
     H.append('<div class="card tfewer"><h3>Could it be fewer tables?</h3>'
-             '<p>Hardly. The history tables for proposals and payments could be merged into the general one. But then the database '
+             '<p class="cols">Hardly. The history tables for proposals and payments could be merged into the general one. But then the database '
              'could check fewer details, and contracts and payments could no longer be traced detail by detail. Only one table could'
              ' really be dropped, <code>demo_cases</code>: it holds five fixed texts that could also be in the program code.</p></div>')
     H.append('<h3 class="tsub">How the tables are connected</h3>')
@@ -1608,7 +1662,7 @@ def page():
 
     # matching
     H.append('<section aria-labelledby="s10">' + h2("10", "match", "Matching: does an offer fit a request?", "s10"))
-    H.append('<p class="intro">The platform compares a material request with an offer, one criterion at a time: material, quantity, period and so on.'
+    H.append('<p class="intro cols">The platform compares a material request with an offer, one criterion at a time: material, quantity, period and so on.'
              ' The result is not a score but one of four statements, checked in the order shown. The first one that applies counts. '
              'Results are not stored, so a change to the offer or request takes effect immediately. The code is in '
              '<code>src/server/domain/matching.ts</code>, function <code>evaluateMatch()</code>.</p>')

@@ -14,5 +14,7 @@ User 2026-12-19: the texts of the architecture page should be “easier to under
 - requirement numbers (L2-001, D16) only in brackets at the end; German without du/Sie;
 - check each simplified sentence against the code – simple must not become wrong;
 - whitespace around inline tags comes from the English text (`translate.py`), so both languages need the same spacing next to `<code>`.
+- text above wider content ends on the same right edge (user 2026-12-19): short `p.intro` runs the full width, one that needs three lines or more gets `class="intro cols"` (two columns) – `layout_audit.py` reports `text-narrow` / `measure`;
+- long lists of terms or facts: group them by topic into cards with a heading and a small, calm sketch (`TERMS` + `SKETCHES`), colours only as in the colour key.
 
 See [[dev-team-page-always-current]], [[frontend-english-app-bilingual]].
