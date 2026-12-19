@@ -481,11 +481,13 @@ async function interestWorkflow(browser) {
   await page.getByRole("button", { name: "Interesse bekunden" }).click();
   const dialog = page.locator("dialog[open]");
   await dialog.locator('input[name="quantity"]').fill("10");
-  // the unit is the listing's own and read-only; "send" is enabled once its name has loaded
-  check("the dialog offers no unit to choose", (await dialog.locator("select").count()) === 0 && (await dialog.locator("input[readonly]").count()) === 1);
-  const send = dialog.getByRole("button", { name: "Interesse senden" });
-  await send.and(dialog.locator(":enabled")).waitFor();
-  await send.click();
+  const catalogue = await (await buyer.request.get(`${BASE}/api/catalogue`)).json();
+  const expectedUnit = catalogue.units.find((unit) => unit.key === offer.unitKey);
+  const unitField = dialog.getByLabel("Einheit");
+  await unitField.waitFor();
+  await page.waitForFunction(([id, value]) => document.getElementById(id)?.value === value, [await unitField.getAttribute("id"), expectedUnit.nameDe]);
+  check("interest uses the offer's unit and cannot change it", await unitField.inputValue() === expectedUnit.nameDe && await unitField.getAttribute("readonly") !== null);
+  await dialog.getByRole("button", { name: "Interesse senden" }).click();
   await dialog.getByRole("status").waitFor();
   check("an offer interest is sent from its detail page", (await dialog.innerText()).includes("Interesse gesendet"));
   const received = await open(supplier, "/notifications", errors);
