@@ -141,9 +141,9 @@ def overview():
     W, H = 1120, 728
     b = []
     # bands
-    b.append(zone(16, 16, 1088, 120, "Browser", ["client side"], "c-fe"))
-    b.append(zone(16, 184, 1088, 120, "Next.js app", ["src/app/", "runs in Node.js"], "c-app"))
-    b.append(zone(16, 352, 1088, 120, "Server logic", ["src/server/", "runs in Node.js"]))
+    b.append(zone(16, 16, 1088, 120, "Browser", ["user’s device"], "c-fe"))
+    b.append(zone(16, 184, 1088, 120, "Next.js app", ["src/app/", "on the server"], "c-app"))
+    b.append(zone(16, 352, 1088, 120, "Server logic", ["src/server/", "on the server"]))
     b.append(zone(16, 520, 1088, 120, "Data", ["src/server/db/", "PostgreSQL"], "c-db"))
     # arrows (behind nodes)
     b.append(path("M 424,112 V 208", "main", "ah-main"))
@@ -157,7 +157,7 @@ def overview():
     b.append(path("M 624,412 H 680", "main", "ah-main"))
     b.append(path("M 860,412 H 916", "dash"))
     b.append(path("M 770,448 V 544", "main", "ah-main"))
-    b.append(label_left(780, 488, "TYPED QUERY"))
+    b.append(label_left(780, 488, "QUERY"))
     b.append(path("M 860,580 H 916", "main", "ah-main"))
     b.append(label(888, 552, "SQL", True))
     b.append(path("M 298,448 V 572 Q 298,580 306,580 H 680", "auth", "ah-auth"))
@@ -169,7 +169,7 @@ def overview():
     b.append(node(664, 208, 432, 72, "API route handlers", "/api/offers · /api/requests · /api/matches · /api/my/* …", "API", c="c-app"))
     b.append(node(208, 376, 180, 72, "Better Auth", "auth.ts · viewer.ts", "2 · WHO?", c="c-auth"))
     b.append(node(444, 376, 180, 72, "Zod", "validation/*.ts", "3 · VALID?", c="c-zod"))
-    b.append(node(680, 376, 180, 72, "Data Access Layer", "access.ts · dal/*.ts", "4 · MAY THEY?", "focal"))
+    b.append(node(680, 376, 180, 72, "Data Access Layer", "access.ts · dal/*.ts", "4 · ALLOWED?", "focal"))
     b.append(node(916, 376, 180, 72, "Domain rules", "domain/*.ts", "RULES"))
     b.append(node(680, 544, 180, 72, "Drizzle ORM", "db/schema.ts · pg", "5 · ORM", c="c-db"))
     b.append(node(916, 544, 180, 72, "PostgreSQL 17", f"{sum(len(ts) for _, _, ts in table_groups())} {tr('tables')}", "DB", c="c-db"))
@@ -202,7 +202,7 @@ def request():
     b.append(node(304, 96, 148, 112, "Better Auth", "viewer.ts", "STEP 2", q="Who is asking?", c="c-auth"))
     b.append(node(476, 96, 148, 112, "Zod", "validation/", "STEP 3", q="Input valid?", c="c-zod"))
     b.append(node(648, 96, 148, 112, "Data Access", "dal/offers.ts", "STEP 4", "focal", q="Verified site?"))
-    b.append(node(820, 96, 148, 112, "Drizzle ORM", "db/schema.ts", "STEP 5", q="Safe SQL", c="c-db"))
+    b.append(node(820, 96, 148, 112, "Drizzle ORM", "db/schema.ts", "STEP 5", q="Query data", c="c-db"))
     b.append(node(992, 96, 112, 112, "PostgreSQL", "17", c="c-db"))
     return svg("request", W, H, "One request through the five stations",
                "GET /api/offers passes route handler, Better Auth, Zod, Data Access Layer and Drizzle ORM to PostgreSQL; "
@@ -292,8 +292,8 @@ def database():
     b.append(f'<rect class="sw c-db" x="32" y="832" width="14" height="14" rx="3"/><text class="zt" x="54" y="844">{e(rt)}</text>'
              f'<text class="zs" x="{round(54 + len(rt) * 9.5 + 16)}" y="844">schema.ts · Level 2, part 1 (2026-11-27)</text>')
     b.append(path("M 560,904 H 528", "db", "ah-db"))                                   # request_responses → requests
-    for i, t in enumerate(["LISTS ON THE ROW (JSON)", "type_ids · form_ids: catalogue ids,", "checked by requestProblems()", "criteria: by attribute key,",
-                           "required or preferred", "history: table history"]):
+    for i, t in enumerate(["LISTS IN ONE FIELD (JSON)", "type_ids, form_ids: suitable", "types and forms of material", "criteria: technical details,",
+                           "required or preferred", "earlier versions: table history"]):
         b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="32" y="{888 + 20 * i}">{e(t)}</text>')
     b.append(table(296, 864, 232, "requests", [("id", "PK"), ("site_id", "FK"), ("status · revision", ""), ("title · description", ""),
                                               ("category_id · unit_key", "FK"), ("origins · quantity · min_lot", ""),
@@ -302,7 +302,7 @@ def database():
                                               ("type_ids · form_ids", "JSON"), ("criteria", "JSON")]))
     b.append(table(560, 864, 232, "request_responses", [("id", "PK"), ("request_id", "FK"), ("from_site_id", "FK"), ("to_site_id", "FK"),
                                                        ("offer_id · optional", "FK"), ("request_revision", ""), ("message · reply", "")]))
-    for i, t in enumerate(["MATCHES", "not stored – computed from", "the current request and offer", "on every call (matching.ts)"]):
+    for i, t in enumerate(["MATCHES", "Matches are not stored. They are", "calculated anew from the current", "request and offer (matching.ts)"]):
         b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="840" y="{888 + 20 * i}">{e(t)}</text>')
     # Level 2 negotiations and exchanges (own band below the requests)
     nt = tr("Negotiations and exchanges")
@@ -312,18 +312,18 @@ def database():
     b.append(path("M 264,1296 H 296", "db", "ah-db"))                                   # proposal_revisions → negotiations
     b.append(path("M 560,1296 H 528", "db", "ah-db"))                                   # exchanges → negotiations
     b.append(path("M 676,1456 V 1488 Q 676,1496 668,1496 H 156 Q 148,1496 148,1488 V 1456", "db", "ah-db"))  # exchanges → accepted revision
-    b.append(table(32, 1256, 232, "proposal_revisions", [("negotiation_id · revision", "PK"), ("proposed_by_site_id", "FK"),
-                                                         ("quantity · unit_key", ""), ("payment_direction · price_amount", ""),
-                                                         ("delivery_term · named_place", ""), ("freight_amount · freight_payer", ""),
-                                                         ("valid_until · insert only", "")]))
+    b.append(table(32, 1256, 232, "proposal_revisions", [("negotiation_id, revision", "PK"), ("proposed_by_site_id", "FK"),
+                                                         ("quantity · unit_key", ""), ("payment_direction", ""),
+                                                         ("price_amount · delivery_term", ""), ("named_place · freight_payer", ""),
+                                                         ("freight_amount · valid_until", "")]))
     b.append(table(296, 1256, 232, "negotiations", [("id", "PK"), ("offer_id", "FK"), ("request_id · optional", "FK"),
                                                    ("offerer_site_id", "FK"), ("requester_site_id", "FK"), ("status · current_revision", ""),
                                                    ("accepted_revision · simulated", ""), ("decided_by_site_id", "FK")]))
     b.append(table(560, 1256, 232, "exchanges", [("id", "PK"), ("negotiation_id", "UQ"), ("accepted_revision", "FK"),
                                                 ("status · revision", ""), ("planned_date · plan_note", ""),
-                                                ("received_quantity · quality_result", ""), ("simulated", "")]))
-    for i, t in enumerate(["ONE OPEN NEGOTIATION", "per offer and requesting site", "(partial unique index)", "", "HISTORY",
-                           "every saved state of an exchange", "is a row in history"]):
+                                                ("received_quantity", ""), ("quality_result · simulated", "")]))
+    for i, t in enumerate(["ONE OPEN NEGOTIATION", "per offer and requesting site", "(enforced by the database)", "", "HISTORY",
+                           "Earlier versions of an exchange", "are kept in the table history"]):
         if t:
             b.append(f'<text class="{"lbl" if t.isupper() else "q"}" x="840" y="{1280 + 20 * i}">{e(t)}</text>')
     more = [(680, "HISTORY"), (700, "one table for offers, requests,"), (720, "exchanges, contracts, site checks"),
@@ -351,52 +351,52 @@ SCHEMA_DIR = Path(os.environ.get("KW_SCHEMA_DIR", Path(__file__).resolve().paren
 # Order = reading order, three per row; groups of equal size share a row so no zone stays half empty.
 TABLE_GROUPS = [
     ("Companies and sites", "c-db", [
-        ("companies", "main", "one company, several sites (VAT ID)"),
-        ("sites", "main", "physical site – the centre of the data"),
-        ("industrial_parks", "ref", "parks with centre and radius"),
+        ("companies", "main", "companies with VAT ID"),
+        ("sites", "main", "sites of the companies"),
+        ("industrial_parks", "ref", "industrial parks with location"),
     ]),
     ("History", "c-db", [
-        ("history", "history", "saved states of all records"),
-        ("proposal_revisions", "history", "every proposal, insert only"),
-        ("payment_events", "history", "every payment change with its source"),
+        ("history", "history", "earlier versions of all entries"),
+        ("proposal_revisions", "history", "all proposals of a negotiation"),
+        ("payment_events", "history", "all changes to a payment"),
     ]),
     ("Assessments", "c-db", [
-        ("assessments", "main", "private feasibility and CO₂e check"),
-        ("impact_factors", "ref", "emission factors with version"),
-        ("chain_consents", "main", "release for the combined benefit"),
+        ("assessments", "main", "private cost and CO₂e comparisons"),
+        ("impact_factors", "ref", "emission factors with version and source"),
+        ("chain_consents", "main", "releases for the combined benefit"),
     ]),
     ("Material catalogue", "c-db", [
         ("material_categories", "ref", "e.g. plastics, metals – with units"),
         ("material_types", "ref", "types within a category"),
         ("material_forms", "ref", "e.g. bales, granulate, sheets"),
         ("units", "ref", "units with conversion factor"),
-        ("attribute_definitions", "ref", "technical attributes per category"),
+        ("attribute_definitions", "ref", "technical details per category"),
     ]),
     ("Offers", "c-db", [
         ("offers", "main", "material offer of a site"),
-        ("offer_photos", "detail", "one cover photo, re-encoded, goes with the offer"),
+        ("offer_photos", "detail", "the photo of an offer"),
         ("enquiries", "main", "private question about one offer"),
-        ("saved_searches", "main", "filters a site wants to keep"),
-        ("notifications", "main", "a new offer matches a search"),
-        ("listing_interests", "main", "quantity and optional offer for a listing interest"),
+        ("saved_searches", "main", "saved filters of a site"),
+        ("notifications", "main", "notices about matching offers"),
+        ("listing_interests", "main", "interest in an offer or request"),
         ("demo_cases", "demo", "illustrative cases A–E"),
     ]),
     ("Login (Better Auth)", "c-auth", [
-        ("auth_users", "login", "one login, exactly one site"),
-        ("auth_sessions", "login", "signed-in sessions"),
-        ("auth_accounts", "login", "password hash per login"),
-        ("auth_verifications", "login", "tokens for password reset"),
+        ("auth_users", "login", "user accounts"),
+        ("auth_sessions", "login", "current logins"),
+        ("auth_accounts", "login", "passwords in unreadable form (hash)"),
+        ("auth_verifications", "login", "confirmation links"),
     ]),
     ("Material requests", "c-db", [
         ("requests", "main", "what a site needs, with criteria"),
-        ("request_responses", "main", "a supplier answers a request"),
+        ("request_responses", "main", "responses to a request"),
     ]),
     ("Negotiations and exchanges", "c-db", [
         ("negotiations", "main", "two sites negotiate one offer"),
         ("exchanges", "main", "planned, completed or cancelled"),
     ]),
     ("Contracts and payments", "c-db", [
-        ("contracts", "main", "immutable snapshot, two signatures"),
+        ("contracts", "main", "unchangeable terms, two signatures"),
         ("payments", "main", "simulated payment of an exchange"),
     ]),
 ]
@@ -479,7 +479,7 @@ def status():
     def step(i, y, text, kind="main", marker="ah-main"):
         return path(f"M {X[i] + SW},{y} H {X[i + 1]}", kind, marker) + label((X[i] + SW + X[i + 1]) / 2, y - 26, text)
 
-    b.append(heading(36, "Offer", 'offers.status · "expired" is derived from expires_at'))
+    b.append(heading(36, "Offer", "offers.status: draft, active, expired, closed"))
     b.append(step(0, 104, "PUBLISH"))
     b.append(step(1, 104, "DATE PASSES", "dash", "ah"))
     b.append(step(2, 104, "CLOSE", "bad", "ah-bad"))
@@ -487,37 +487,37 @@ def status():
     b.append(label((mid[1] + mid[3]) / 2, 44, "CLOSE"))
     b.append(path(f"M {mid[2]},132 V 148 Q {mid[2]},156 {mid[2] - 8},156 H {mid[1] + 8} Q {mid[1]},156 {mid[1]},148 V 132", "main", "ah-main"))
     b.append(label((mid[1] + mid[2]) / 2, 164, "RENEW · VALIDATED AGAIN"))
-    b.append(state(X[0], 76, SW, "draft", "May be incomplete", "cc c-open"))
-    b.append(state(X[1], 76, SW, "active", "In search and map", "cc c-run"))
-    b.append(state(X[2], 76, SW, "expired", "Can be renewed", "cc c-open"))
-    b.append(state(X[3], 76, SW, "closed", "Kept under My offers", "stop", end=True))
-    b.append(heading(236, "Site", "sites.verification_status · set by the administrator only"))
+    b.append(state(X[0], 76, SW, "Draft", "May be incomplete", "cc c-open"))
+    b.append(state(X[1], 76, SW, "Active", "In search and map", "cc c-run"))
+    b.append(state(X[2], 76, SW, "Expired", "Can be renewed", "cc c-open"))
+    b.append(state(X[3], 76, SW, "Closed", "Remains stored", "stop", end=True))
+    b.append(heading(236, "Site", "sites.verification_status: pending, verified, declined"))
     b.append(step(0, 304, "VERIFY"))
     b.append(step(1, 304, "DECLINE", "bad", "ah-bad"))
     b.append(path(f"M {mid[0]},332 V 348 Q {mid[0]},356 {mid[0] + 8},356 H {mid[2] - 8} Q {mid[2]},356 {mid[2]},348 V 332", "bad", "ah-bad"))
     b.append(label((mid[0] + mid[2]) / 2, 364, "DECLINE · WITH A NOTE"))
-    b.append(state(X[0], 276, SW, "pending", "Profile + drafts only", "cc c-open"))
-    b.append(state(X[1], 276, SW, "verified", "Full access", "done"))
-    b.append(state(X[2], 276, SW, "declined", "Read only", "stop"))
-    b.append('<text class="q" x="868" y="296">A decision can be revised;</text><text class="q" x="868" y="316">every change is a row in</text><text class="q" x="868" y="336">the table history.</text>')
-    b.append(heading(436, "Negotiation", "negotiations.status · revisions are only inserted"))
+    b.append(state(X[0], 276, SW, "Pending", "Profile + drafts only", "cc c-open"))
+    b.append(state(X[1], 276, SW, "Verified", "Full access", "done"))
+    b.append(state(X[2], 276, SW, "Declined", "Read only", "stop"))
+    b.append('<text class="q" x="868" y="296">Only the administrator decides.</text><text class="q" x="868" y="316">Decisions can be changed later.</text><text class="q" x="868" y="336">Every change is recorded.</text>')
+    b.append(heading(436, "Negotiation", "negotiations.status: open, agreed, declined, withdrawn"))
     b.append(step(0, 504, "ACCEPT"))
     b.append(path(f"M {mid[0]},476 V 460 Q {mid[0]},452 {mid[0] + 8},452 H {mid[2] - 8} Q {mid[2]},452 {mid[2]},460 V 476", "bad", "ah-bad"))
     b.append(label((mid[0] + mid[2]) / 2, 444, "DECLINE"))
     b.append(path(f"M {mid[0]},532 V 548 Q {mid[0]},556 {mid[0] + 8},556 H {mid[3] - 8} Q {mid[3]},556 {mid[3]},548 V 532", "bad", "ah-bad"))
     b.append(label((mid[0] + mid[3]) / 2, 564, "WITHDRAW"))
-    b.append(state(X[0], 476, SW, "open", "Counter adds a revision", "cc c-run"))
-    b.append(state(X[1], 476, SW, "agreed", "Terms locked", "done", end=True))
-    b.append(state(X[2], 476, SW, "declined", "Versions kept", "stop", end=True))
-    b.append(state(X[3], 476, SW, "withdrawn", "Versions kept", "stop", end=True))
-    b.append(heading(636, "Exchange", "exchanges.status · only for an agreed negotiation"))
+    b.append(state(X[0], 476, SW, "Open", "Under negotiation", "cc c-run"))
+    b.append(state(X[1], 476, SW, "Agreed", "Terms are final", "done", end=True))
+    b.append(state(X[2], 476, SW, "Declined", "Proposals are kept", "stop", end=True))
+    b.append(state(X[3], 476, SW, "Withdrawn", "Proposals are kept", "stop", end=True))
+    b.append(heading(636, "Exchange", "exchanges.status: planned, completed, cancelled"))
     b.append(step(0, 704, "RECORD RECEIPT"))
     b.append(path(f"M {mid[0]},732 V 748 Q {mid[0]},756 {mid[0] + 8},756 H {mid[2] - 8} Q {mid[2]},756 {mid[2]},748 V 732", "bad", "ah-bad"))
     b.append(label((mid[0] + mid[2]) / 2, 764, "CANCEL · WITH A REASON"))
-    b.append(state(X[0], 676, SW, "planned", "Both sites can move it", "cc c-run"))
-    b.append(state(X[1], 676, SW, "completed", "Quantity + quality", "done", end=True))
-    b.append(state(X[2], 676, SW, "cancelled", "No delivery recorded", "stop", end=True))
-    b.append('<text class="q" x="868" y="696">Simulated exchanges never</text><text class="q" x="868" y="716">count as verified outcomes</text><text class="q" x="868" y="736">(D13).</text>')
+    b.append(state(X[0], 676, SW, "Planned", "Both sites can move it", "cc c-run"))
+    b.append(state(X[1], 676, SW, "Completed", "Quantity + quality", "done", end=True))
+    b.append(state(X[2], 676, SW, "Cancelled", "No delivery recorded", "stop", end=True))
+    b.append('<text class="q" x="868" y="696">Possible after an agreement.</text><text class="q" x="868" y="716">Simulated exchanges do not</text><text class="q" x="868" y="736">count as real results.</text>')
     return svg("status", W, H, "Offer lifecycle, site verification, negotiation and exchange",
                "An offer moves from draft to active and is closed by its owner; an active offer past its expiry date counts as "
                "expired and can be renewed or closed. A site is pending until the administrator verifies or declines it. "
@@ -601,8 +601,10 @@ h3{font-size:20px;line-height:1.25;margin:0;font-weight:650;text-wrap:balance}
 .ic{inline-size:28px;block-size:28px;flex:none;padding:6px;box-sizing:content-box;border-radius:8px;background:var(--mint);color:var(--ink)}
 section{margin-top:64px}
 section>p.intro{margin:0 0 24px;text-wrap:pretty}
-/* justified prose: long paragraphs in wide columns only; legends and code-heavy text (3+ code) stay ragged, narrow screens ragged (text-format §4) */
-@media (min-width:60em){:is(.lead,section>p.intro,figure>figcaption,.tfewer p,.comp>p):not(:has(code~code~code)){text-align:justify;hyphens:auto}}
+/* comfortable line length for running text */
+.lead,section>p.intro,.tfewer p,.setup>p{max-inline-size:64ch}
+/* justified prose: long paragraphs in wide columns only; text with code stays ragged (code does not break and tears gaps), narrow screens too (text-format §4) */
+@media (min-width:60em){:is(.lead,section>p.intro,figure>figcaption,.tfewer p,.comp>p):not(:has(code)){text-align:justify;hyphens:auto}}
 .stack{display:grid;grid-template-columns:1.15fr 1fr 1.25fr .95fr;gap:16px;margin-top:8px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0}
 .card .k{font:600 13px/1.4 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
@@ -655,7 +657,11 @@ td.m{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;white-spa
 .steps li::before{content:counter(s);font:700 15px/1 ui-monospace,monospace;inline-size:30px;block-size:30px;border-radius:6px;display:grid;place-items:center;background:var(--ink);color:var(--canvas)}
 .steps b{font-size:17px}
 .steps p{margin:0;font-size:15px}
-.cmds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}.card.os{margin-top:16px;display:grid;gap:12px}.card.os>p{margin:0}.osgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}.osb{min-width:0;display:grid;gap:8px;align-content:start}.osh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0}.osh b{font-size:17px}.osh span{font-size:14px;color:var(--muted)}.ossteps{list-style:none;margin:0;padding:0;display:grid;gap:14px}.ossteps li{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:10px;row-gap:4px;align-items:start}.ossteps li>*:not(.n){grid-column:2}.ossteps .n{grid-row:1;inline-size:24px;block-size:24px;border-radius:5px;background:var(--ink);color:var(--canvas);display:grid;place-items:center;font:700 13px/1 ui-monospace,monospace}.ossteps b{font-size:15px;line-height:24px}.ossteps .note{margin:0;font-size:14px}.ossteps .box{background:var(--code);border-radius:6px;padding:8px 10px;display:grid;gap:6px}.ossteps .box code{display:block;background:none;padding:0 0 0 16px;text-indent:-16px;border-radius:0;font:13px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-inline-size:none}
+.cmds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.setup{margin-top:48px;display:grid;gap:12px}.setup>p{margin:0}
+/* one card per system; subgrid keeps step n on the same line in all three */
+.osgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-block:8px}.osb{display:grid;grid-row:span 6;grid-template-rows:subgrid;row-gap:20px}
+.osh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0}.osh b{font-size:17px}.osh span{font-size:14px;color:var(--muted)}.ossteps{list-style:none;margin:0;padding:0;display:grid;grid-row:span 5;grid-template-rows:subgrid}.ossteps li{display:grid;align-content:start;grid-template-columns:24px minmax(0,1fr);column-gap:10px;row-gap:4px;align-items:start}.ossteps li>*:not(.n){grid-column:2}.ossteps .n{grid-row:1;inline-size:24px;block-size:24px;border-radius:5px;background:var(--ink);color:var(--canvas);display:grid;place-items:center;font:700 13px/1 ui-monospace,monospace}.ossteps b{font-size:15px;line-height:24px}.ossteps .note{margin:0;font-size:14px}.ossteps .box{background:var(--code);border-radius:6px;padding:8px 10px;display:grid;gap:6px}.ossteps .box code{display:block;background:none;padding:0 0 0 16px;text-indent:-16px;border-radius:0;font:13px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-inline-size:none}
 .cmds .card{display:grid;gap:10px;align-content:start}
 footer{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);font-size:15px}
 footer p{margin:0}
@@ -696,6 +702,9 @@ a{color:inherit;text-underline-offset:3px}
 .tkinds .kpi p{margin:4px 0 0;font-size:15px;line-height:1.5;text-wrap:pretty}
 .tfewer{margin-top:24px;display:grid;gap:8px}.tfewer p{margin:0;text-wrap:pretty}
 .tsub{margin:48px 0 8px}
+.terms{margin:16px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px}.terms dt{font-weight:650}.terms dd{margin:2px 0 0;font-size:15px;line-height:1.5;text-wrap:pretty}
+.errs{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px;font-size:15px;line-height:1.4}.errs li{display:flex;gap:10px;align-items:baseline}.errs b{font:700 14px/1.4 ui-monospace,"SF Mono",Menlo,monospace}
+@media (max-width:900px){.terms,.errs{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.terms,.errs{grid-template-columns:minmax(0,1fr)}}
 .bar{block-size:8px;border-radius:4px;background:var(--line);overflow:hidden;inline-size:100%}
 .bar i{display:block;block-size:100%;background:var(--ok)}
 .bar.big{block-size:12px;margin-top:6px}
@@ -708,7 +717,7 @@ a{color:inherit;text-underline-offset:3px}
 .stlegend .s-later i{border-style:dashed}
 td.s-na{color:var(--muted)}
 table.fns{table-layout:fixed;min-width:880px}table.fns th:nth-child(1){width:27%}table.fns th:nth-child(2){width:25%}table.fns th:nth-child(3){width:30%}table.fns th:nth-child(4){width:18%}table.fns td.m{white-space:normal}.fnl{display:grid;gap:2px}.fnl span{overflow-wrap:anywhere}table.fns .chip{white-space:normal}table.fns .chip .nw{white-space:nowrap}
-table.fm{min-width:880px;table-layout:fixed}table.fm th:nth-child(1){width:21%}table.fm th:nth-child(2),table.fm th:nth-child(3),table.fm th:nth-child(4){width:17%}table.fm th:nth-child(6){width:128px}table.fm .pcell{min-width:0}
+table.fm{min-width:880px;table-layout:fixed}table.fm th:nth-child(1){width:28%}table.fm th:nth-child(2),table.fm th:nth-child(3),table.fm th:nth-child(4){width:15%}table.fm th:nth-child(6){width:128px}table.fm .pcell{min-width:0}
 table.fm td{font-size:14px}
 table.fm td i{font-style:normal;margin-right:2px}
 table.fm td:first-child{min-width:0}
@@ -786,7 +795,7 @@ text{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
 .tn{font:650 14px ui-monospace,"SF Mono",Menlo,monospace;fill:var(--ink)}
 .tf{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;fill:var(--ink)}
 .rl{stroke:var(--line);stroke-width:1}
-@media (max-width:900px){.stack,.rules,.ways,.two,.cmds,.roles,.osgrid{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:36px}}
+@media (max-width:900px){.stack,.rules,.ways,.two,.cmds,.roles,.osgrid{grid-template-columns:minmax(0,1fr)}.osb{grid-row:auto;grid-template-rows:auto}.ossteps{grid-row:auto;grid-template-rows:none;gap:16px}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:36px}}
 @media (max-width:1100px){.rules.four{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.rules.four{grid-template-columns:minmax(0,1fr)}.wrap{padding:32px 16px 48px}.steps{grid-template-columns:minmax(0,1fr)}h1{font-size:30px}h2{font-size:24px}.lead{font-size:17px}th,td{padding:8px 12px}}
 @media print{.scroll{overflow:visible}}
 """
@@ -819,6 +828,53 @@ def rows(data, mono_first=True):
         f'<td class="m">{c}</td>' if (i == 0 and mono_first) else f"<td>{c}</td>" for i, c in enumerate(r)) + "</tr>" for r in data)
 
 
+# ---------- terms explained (section 01, for readers without a software background) ----------
+
+TERMS = [
+    ("Server",
+     "The computer on which the platform runs. It answers the requests of the browsers."),
+    ("Frontend",
+     "Everything users see and operate: pages, buttons, forms."),
+    ("Backend",
+     "The part on the server that users do not see: checks, rules, data."),
+    ("Request",
+     "A message from the browser to the server, for example “show the offers”. A material request is something else: an entry in which a site looks for material."),
+    ("API",
+     "Fixed addresses through which the page fetches data from the server or sends data to it. They all start with /api."),
+    ("Endpoint",
+     "A single address of the API with a defined task."),
+    ("JSON",
+     "A simple text format in which browser and server exchange data."),
+    ("Function (in the code)",
+     "A named piece of program code with one task, for example searchOffers()."),
+    ("Component",
+     "A reusable building block of a page, for example the card that shows an offer."),
+    ("Database table",
+     "Data is stored in tables. One row is one entry, for example an offer. One column is one detail, for example its quantity."),
+    ("Schema",
+     "A description of data: which fields exist and which values are allowed."),
+    ("Data Access Layer (DAL)",
+     "The only part of the server that reads and changes data. It checks the access rights first."),
+    ("Session cookie",
+     "A small entry in the browser by which the server recognises a logged-in user."),
+    ("Site",
+     "A physical location of a company. Each account belongs to one site."),
+    ("Role",
+     "Guest, site or administrator. The role determines what someone may see and do."),
+    ("Revision",
+     "The version number of an entry. It shows whether the entry has been changed in the meantime."),
+    ("Build",
+     "The step that turns the source code into the finished app."),
+    ("CO₂e",
+     "The climate effect of all greenhouse gases, converted into an amount of CO₂."),
+]
+
+
+def terms_section():
+    return ('<h3 class="tsub" id="terms">Terms explained</h3><dl class="card terms">'
+            + "".join(f'<div><dt>{e(t)}</dt><dd>{e(d)}</dd></div>' for t, d in TERMS) + '</dl>')
+
+
 # Sections: feature progress, components in detail, API by feature.
 
 # ---------- feature progress ---------------------------------------------------
@@ -830,105 +886,105 @@ ST = {
 
 FEATURE_GROUPS = [
     ("0", "Accounts and sites", "Level 1 · live", [
-        ("Register company → site → account", "Two steps; one account belongs to one physical site",
+        ("Registration", "In two steps: first the account with the company, then the site. Each account belongs to exactly one site.",
          [("done", "companies · sites · auth_users"), ("done", "registerSite()"), ("done", "POST /api/registration/site"), ("done", "/register · /register/site")]),
-        ("Log in, log out, password recovery", "Username or email; reset link valid 30 minutes, usable once",
+        ("Login, logout, forgotten password", "Login with user name or email address. The link for a new password is valid for 30\u00a0minutes and works once.",
          [("done", "auth_* tables"), ("done", "Better Auth + hooks"), ("done", "/api/auth/*"), ("done", "/login · /forgot-password")]),
-        ("Site verification", "New sites are pending until the administrator decides",
+        ("Site verification", "A new site has to wait until the administrator has approved or declined it.",
          [("done", "sites · history"), ("done", "decideVerification()"), ("done", "/api/admin/sites"), ("done", "/admin/verification")]),
-        ("Account settings", "Profile, contact, visibility, password",
+        ("Account settings", "Change the profile, contact details, visibility and password.",
          [("done", "sites"), ("done", "getMySite() · updateMySite()"), ("done", "GET · PUT /api/my/site"), ("done", "/account")]),
-        ("Confirm the email address", "Only with a mail server: no login before the button behind the link was pressed",
+        ("Confirm the email address", "Only active if a mail server is set up. Login is then possible only after the address has been confirmed through a link.",
          [("done", "auth_verifications"), ("done", "sendLink()"), ("done", "GET /api/auth/verify-email"), ("done", "/verify-email")]),
-        ("Own data", "Download everything as one file; close the account – refused while a contract, exchange or payment is open",
+        ("Own data", "Download all own data as one file or close the account. Closing is not possible while a contract, exchange or payment is still open.",
          [("done", "all tables of the site"), ("done", "exportMyData() · closeMyAccount()"), ("done", "/api/my/account/export · /close"), ("done", "/account")]),
-        ("German / English", "Language switch, all texts in both languages",
+        ("German / English", "All texts are available in both languages. A switch in the header changes the language.",
          [("na", ""), ("done", "getLocale()"), ("na", ""), ("done", "switch in the header")]),
     ]),
     ("1", "Offers", "Level 1 · live", [
-        ("Create, edit, preview, publish", "Draft first; required fields first, optional ones folded below; Publish above and below the preview",
+        ("Create, edit, preview, publish", "Every offer starts as a draft. Required details come first, optional ones are folded away below. A preview shows the result before publishing.",
          [("done", "offers.delivery_options"), ("done", "offerProblems() · publishOffer()"), ("done", "/api/my/offers"), ("done", "/my-offers/new · …/preview")]),
-        ("Technical attributes per material form", "Fields follow category → type → form; unknown stays unknown",
+        ("Technical details to suit the material", "The form only asks for details that fit the chosen category, type and form. What is not known is shown as unknown.",
          [("done", "attribute_definitions · _values"), ("done", "applicableAttributes()"), ("done", "GET /api/catalogue"), ("done", "offer form")]),
-        ("Lifecycle and history", "draft → active → closed; expiry after 30 days; stale edits rejected",
+        ("Status and history", "An offer goes from draft to active to closed and expires after 30\u00a0days. A change based on an outdated version is rejected.",
          [("done", "offers.revision · history"), ("done", "effectiveOfferStatus()"), ("done", "…/publish · /renew · /close"), ("done", "/my-offers")]),
-        ("Dashboard", "Own offers, drafts and enquiries at a glance",
+        ("Dashboard", "Own offers, drafts and enquiries at a glance.",
          [("done", "offers · enquiries"), ("done", "listMyOffers()"), ("done", "GET /api/my/offers"), ("done", "/dashboard")]),
     ]),
     ("2", "Discovery and contact", "Level 1 · live", [
-        ("Search: 50 km around the site or own park", "Same filters; straight-line distance; unknown positions stay in the list",
+        ("Search nearby", "Finds offers within 50\u00a0km of the own site or in the own industrial park. Distances are measured as a straight line. Offers without a known location stay in the list.",
          [("done", "sites · industrial_parks"), ("done", "searchOffers() · distanceKm()"), ("done", "GET /api/offers"), ("done", "/offers")]),
-        ("Offer detail", "Delivery rules (risk, carriage, insurance, customs), specifications, evidence, supplier",
+        ("Offer details", "Shows technical details, evidence and the supplier, and who bears risk, transport, insurance and customs.",
          [("done", "offers + parts"), ("done", "getOffer() · offerDetail()"), ("done", "GET /api/offers/[id]"), ("done", "/offers/[id]")]),
-        ("Contact supplier", "Enquiry with listing number; one answer; no stock change",
+        ("Contact supplier", "A site asks a question about an offer, the supplier answers once. The offered quantity stays the same.",
          [("done", "enquiries"), ("done", "createEnquiry()"), ("done", "POST …/enquiries"), ("done", "enquiry form")]),
-        ("Company directory + site profile", "Verified sites, capabilities, active offers",
+        ("Company directory + site profile", "Lists verified sites, what they can process and their active offers.",
          [("done", "companies · sites"), ("done", "listSites() · getSiteProfile()"), ("done", "GET /api/sites"), ("done", "/companies · /sites/[id]")]),
-        ("Industrial map", "Parks, sites and the offers of the same search",
+        ("Industrial map", "Shows industrial parks, sites and the offers found by the search.",
          [("done", "coordinates"), ("done", "memberMap()"), ("done", "GET /api/map"), ("done", "/map")]),
-        ("Deadline in the listing", "Function 41 · Collection deadline; labelled urgent from 7 days before; sort by deadline",
+        ("Collection deadline", "An offer can state a date by which the material must be collected. From 7\u00a0days before, it is marked as urgent. The list can be sorted by deadline. (Function 41)",
          [("done", "offers.collection_until"), ("done", "isUrgent() · offerCard()"), ("done", "GET /api/offers?sort=deadline"), ("done", "/offers · /map · offer form")]),
-        ("Saved search + notice", "Function 19 · Save the filters of /offers; one notice per site when a matching offer is published; bell in the header",
+        ("Saved search with notification", "A site saves its search filters. When a matching offer is published, a notice appears under the bell in the header. (Function 19)",
          [("done", "saved_searches · notifications"), ("done", "matchesSavedSearch() · notifySavedSearches()"), ("done", "/api/my/saved-searches · /api/my/notifications"), ("done", "/notifications · bell")]),
     ]),
     ("3", "Public pages and administration", "Level 1 · live", [
-        ("Public regional map", "Allow-listed projection: areas, named sites, simulated pathways",
+        ("Public regional map", "Visible without login. Shows only released details: areas, publicly named sites and simulated material routes.",
          [("done", "demo_cases"), ("done", "publicMap()"), ("done", "GET /api/public/map"), ("done", "/regional-map")]),
-        ("About, help", "What the prototype is and is not",
+        ("About, help", "Explains what the prototype is and what it is not.",
          [("na", ""), ("na", ""), ("na", ""), ("done", "/about · /help")]),
-        ("Legal pages", "Legal notice, privacy policy, terms – drafts with gaps until a lawyer has written them",
+        ("Legal pages", "Legal notice, privacy policy and terms of use. These are drafts with gaps until a lawyer has written them.",
          [("na", ""), ("na", ""), ("na", ""), ("part", "/imprint · /privacy · /terms")]),
-        ("Guide", "Function 46 · Duties of both sides, by-product or waste, course of a cooperation, sources – no legal advice",
+        ("Guide", "Explains the duties of both sides, when material is a by-product or waste, and how a cooperation proceeds. With sources, but no legal advice. (Function 46)",
          [("na", ""), ("na", ""), ("na", ""), ("done", "/guide · footer link")]),
-        ("Reference data", "Catalogue, units, parks; switch a category on or off",
+        ("Reference data", "Material catalogue, units and industrial parks. The administrator can switch material categories on and off.",
          [("done", "material_* · units"), ("done", "getCatalogue()"), ("done", "/api/admin/categories/[id]"), ("done", "/admin/reference-data")]),
-        ("Demo data A–E", "Eleven fictional companies with twelve sites and listings around the cases A–E, labelled everywhere",
+        ("Demo data A–E", "Eleven fictional companies with twelve sites and their entries for five example cases (A–E). They are marked as demo data everywhere.",
          [("done", "provenance columns"), ("done", "scripts/seed.mjs"), ("na", ""), ("done", "labels on every view")]),
-        ("Region data import/export", "Function 34 · Parks, catalogue, companies and sites as CSV; checked row by row, saved all or nothing",
+        ("Import and export of region data", "Industrial parks, catalogue, companies and sites as CSV files for spreadsheet programs. Every row is checked. If one is wrong, nothing is saved. (Function 34)",
          [("done", "industrial_parks · material_* · sites"), ("done", "scripts/data-csv.mjs"), ("na", ""), ("na", "script, guide docs/REPLICATION.md")]),
     ]),
     ("4", "Material requests and matching", "Level 2 · part 1 · live", [
-        ("Publish a material request", "L2-001 · Accepted types and forms, origin, quantity, timing, criteria, price ceiling – no offer needed",
+        ("Publish a material request", "A site describes the material it needs: type, form, origin, quantity, period, criteria and highest price. No matching offer has to exist yet. (L2-001)",
          [("done", "requests.type_ids · form_ids · criteria"), ("done", "requestProblems() · publishRequest()"), ("done", "/api/my/requests"), ("done", "/my-requests/new · /requests/[id]")]),
-        ("Browse open requests", "L2-002 · 50 km around the site or the own park, same filters",
+        ("Browse open requests", "Within 50\u00a0km of the own site or in the own industrial park, with the same filters as for offers. (L2-002)",
          [("done", "requests · sites"), ("done", "searchRequests() · getRequest()"), ("done", "GET /api/requests"), ("done", "/requests · /requests/[id]")]),
-        ("Respond to a request", "L2-003 · One response per site, optionally with an own active offer; the requester replies once",
+        ("Respond to a request", "Each site can respond once and attach one of its own active offers. The requesting site replies once. (L2-003)",
          [("done", "request_responses"), ("done", "createResponse() · replyToResponse()"), ("done", "…/responses · …/reply"), ("done", "/requests/[id] · /my-requests")]),
-        ("Manage own requests", "L2-004 · Edit with history and stale-edit check; close as fulfilled or withdrawn; renew",
+        ("Manage own requests", "Edit, renew or close a request as fulfilled or withdrawn. Earlier versions are kept. (L2-004)",
          [("done", "history (request)"), ("done", "updateRequest() · closeRequest()"), ("done", "…/publish · /renew · /close"), ("done", "/my-requests")]),
-        ("Explained matching", "L2-005 · Request against offer, criterion by criterion: four results, no score",
+        ("Matching with reasons", "Compares a request with an offer, one criterion at a time. There are four possible results with reasons instead of a score. (L2-005)",
          [("na", "computed, not stored"), ("done", "evaluateMatch() · getMatch()"), ("done", "GET /api/matches"), ("done", "/matches · comparison page")]),
-        ("Interest in a listing", "A quantity in the listing’s own unit for another site’s active offer or request; the owner accepts or declines; accepted shares and the quantity left on the dashboard – non-binding",
+        ("Interest in an offer or request", "A site states a quantity for an offer or request of another site, and the owner accepts or declines. The dashboard shows what has been accepted and what is left. This is non-binding.",
          [("done", "listing_interests"), ("done", "createInterest() · decideInterest() · listAllocations()"), ("done", "/api/my/interests · …/decision · …/read"), ("done", "listing cards · /notifications · /dashboard")]),
-        ("Requests on the industrial map", "L2-002 · Open requests of the same area and material filters as square markers",
+        ("Requests on the industrial map", "Open requests appear as square markers. The same area and material filters apply. (L2-002)",
          [("done", "requests · sites"), ("done", "memberMap() · searchRequests()"), ("done", "GET /api/map"), ("done", "/map")]),
-        ("Volume aggregation", "L2-010 · Compatible batches added up as a potential collection group – nothing reserved",
+        ("Combining quantities", "Adds up batches that go together and shows them as a possible joint collection. Nothing is reserved. (L2-010)",
          [("na", "computed, not stored"), ("done", "aggregateOffers()"), ("done", "GET /api/map"), ("done", "/map · collection groups")]),
     ]),
     ("5", "Negotiations and exchanges", "Level 2 · part 2 · live", [
-        ("Propose and counter", "L2-006 · Revisions are only added: quantity, price, delivery, freight, validity",
+        ("Proposal and counterproposal", "Two sites negotiate quantity, price, delivery, freight and validity. Every proposal is kept as a version of its own. (L2-006)",
          [("done", "negotiations · proposal_revisions"), ("done", "startNegotiation() · counterPropose()"), ("done", "/api/my/negotiations"), ("done", "/negotiations · /negotiations/new")]),
-        ("Accept, decline, withdraw", "D16 · Only the counterpart accepts the current revision; accepted terms are locked",
+        ("Accept, decline, withdraw", "Only the other side can accept the latest proposal. After that, the agreed terms can no longer be changed. (D16)",
          [("done", "negotiations.status"), ("done", "acceptProposal() · endNegotiation()"), ("done", "…/accept · /decline · /withdraw"), ("done", "/negotiations/[id]")]),
-        ("Exchanges", "L2-011 · Planned → completed or cancelled; the receiving site records quantity and quality",
+        ("Exchanges", "The actual handover of the material: first planned, then completed or cancelled. The receiving site records quantity and quality. (L2-011)",
          [("done", "exchanges · history"), ("done", "planExchange() · completeExchange()"), ("done", "/api/my/exchanges"), ("done", "/exchanges · /exchanges/[id]")]),
     ]),
     ("6", "Feasibility and impact", "Level 2 · part 3 · live", [
-        ("Economic feasibility", "L2-007 · Delivered cost and net proceeds with shared freight, own costs, baseline, break-even",
+        ("Economic feasibility", "Calculates what the material costs on delivery and what the supplier has left, including freight and own costs. Also compares with today’s solution and shows from which quantity the exchange pays off. (L2-007)",
          [("done", "assessments (private per site)"), ("done", "calculateFeasibility() · saveAssessment()"), ("done", "PUT /api/my/assessments"), ("done", "/matches/… · /negotiations/[id]")]),
-        ("Environmental assessment", "L2-008 · Existing against proposed route; transport-only apart; no CO₂e claim without baseline or factor",
+        ("Environmental assessment", "Compares today’s route of the material with the new one. Transport alone is shown separately. Without comparison data or an emission factor, no CO₂e figure is given. (L2-008)",
          [("done", "assessments · impact_factors"), ("done", "calculateEnvironment() · approveAssessment()"), ("done", "…/assessments/[id]/approve · /api/impact-factors"), ("done", "/matches/…")]),
-        ("Circularity overview", "PG-27 · Realised exchanges apart from simulated ones; released assessments as estimates",
+        ("Circularity overview", "Shows exchanges that really took place separately from simulated ones. Released comparisons count as estimates. (PG-27)",
          [("na", "computed, not stored"), ("done", "getImpactOverview() · countsAsVerifiedOutcome()"), ("done", "GET /api/my/impact"), ("done", "/impact")]),
     ]),
-    ("7", "Contract, payment, chain benefit", "Level 2 · part 4 · live", [
-        ("Contract", "L2-012 · Frozen snapshot of the accepted revision with a SHA-256 fingerprint; both sites sign, execution derived",
+    ("7", "Contract, payment, combined benefit", "Level 2 · part 4 · live", [
+        ("Contract", "Records the agreed terms unchangeably. A digital fingerprint (SHA-256) reveals any later change. Both sites sign. Whether the contract is fulfilled follows from delivery and payment. (L2-012)",
          [("done", "contracts · history"), ("done", "createContract() · signContract() · contractExecution()"), ("done", "…/contract · /api/my/contracts/[id]/sign · /void"), ("done", "/contracts/[id]")]),
-        ("Simulated payment", "L2-013 · Amount from the signed terms; pending → authorised → captured / refunded; signed provider confirmation",
+        ("Simulated payment", "No real money is moved. The amount comes from the signed contract. A payment is first pending, then authorised, then collected or refunded. (L2-013)",
          [("done", "payments · payment_events"), ("done", "createPayment() · handleProviderEvent() · SimulatedProvider"), ("done", "…/payments · /api/my/payments/[id]/… · /api/payments/webhook"), ("done", "/exchanges/[id]")]),
-        ("Sourced emission factors", "D18 · UBA, IPCC and Plastics Europe values with document link; the rest stay example values",
+        ("Emission factors with sources", "Values from the German Environment Agency (UBA), the IPCC and Plastics Europe with a link to the document. All others are example values. (D18)",
          [("done", "impact_factors.source_url"), ("done", "listFactors() · calculateEnvironment()"), ("done", "GET /api/impact-factors"), ("done", "/matches/…")]),
-        ("Combined chain benefit", "L2-014 · Both contributions added up, only from comparisons both sites released",
+        ("Combined benefit of both sites", "Adds up the financial benefit of both sites in euros. Only comparisons released by both sites are used. (L2-014)",
          [("done", "chain_consents"), ("done", "getChainView() · setChainConsent() · combinedChainBenefit()"), ("done", "…/chain-consent · GET /api/my/impact"), ("done", "/negotiations/[id] · /impact")]),
     ]),
 ]
@@ -955,7 +1011,7 @@ def feature_section():
            '</div>']
     out.append('<ul class="stlegend">' + "".join(
         f'<li class="s-{k}"><i>{ic}</i>{t}</li>' for k, (ic, t) in ST.items()) +
-        '<li class="note">Progress = share of the needed layers that are done (partly = half).</li></ul>')
+        '<li class="note">Progress: share of the needed parts that are finished. A partly finished part counts as half.</li></ul>')
     out.append('<div class="tw"><table class="fm"><thead><tr><th>Feature</th><th><i class="dot c-db"></i>Data</th>'
                '<th><i class="dot c-dal"></i>Server logic</th><th><i class="dot c-app"></i>API</th>'
                '<th><i class="dot c-fe"></i>Page</th><th>Progress</th></tr></thead><tbody>')
@@ -977,101 +1033,101 @@ def feature_section():
 
 COMPONENTS = [
     ("c-fe", "Frontend", "pages · components · texts",
-     "What users see. Pages are React Server Components rendered on the server; only interactive parts run in the browser (<code>\"use client\"</code>).",
+     "Everything users see. The server prepares the pages and sends them finished. Only parts that react to input, such as forms and the map, run in the browser (marked with <code>\"use client\"</code>).",
      ["src/app/(platform)/", "src/app/about/ · regional-map/ · help/", "src/app/login/ · register/", "src/components/", "src/i18n/"],
-     [("(platform)/layout.tsx · gate.tsx", "Frame of the company platform and the access decision per page: redirect, notice or page"),
-      ("OfferForm · OfferLivePreview", "Create / edit an offer: required sections first, optional ones folded below, fields per material form, live preview"),
-      ("PhotoViewer", "A picture opens larger in a dialog – offer cards, offer detail, request cards"),
-      ("OfferCard · OfferDetailView", "The same card and detail in search, map, profile, preview"),
-      ("LiveMap · geo.ts · region.ts", "Interactive map (MapLibre + OpenFreeMap tiles): zoom, full screen, popups; parks, radius and pathways as layers; home district with BKG VG250 boundary, level bar and name tags"),
-      ("SearchFilters", "Plain GET form – the URL carries the whole search, so “wider area” keeps every filter"),
-      ("messages.ts · platform.ts", "All texts in German and English; language from the <code>locale</code> cookie, default German")],
-     ["Guests are sent to /login, accounts without a site to /register/site.",
-      "Never imports <code>@/server/db</code> – data comes from DAL functions or <code>/api</code>."]),
-    ("c-node", "Node.js", "runtime · runs the server",
-     "The JavaScript runtime on the server. One Node.js process runs Next.js – pages, route handlers, Better Auth, Zod, the DAL and Drizzle with its database pool. The browser never runs this code.",
+     [("(platform)/layout.tsx · gate.tsx", "The frame around all platform pages. Decides for each page whether the user sees it, gets a notice or is sent to another page"),
+      ("OfferForm · OfferLivePreview", "The form for creating and editing an offer, with a preview that updates while typing"),
+      ("PhotoViewer", "Shows a picture enlarged when it is clicked"),
+      ("OfferCard · OfferDetailView", "The short and the full view of an offer. Both look the same in search, map, profile and preview"),
+      ("LiveMap · geo.ts · region.ts", "The interactive map with zoom, full screen and details on click. Shows industrial parks, the search radius, material routes and the boundary of the district. Built with MapLibre and OpenFreeMap, boundary data from BKG (VG250)"),
+      ("SearchFilters", "The search filters. They are part of the page address, so a search can be bookmarked, and all filters are kept when the area is extended"),
+      ("messages.ts · platform.ts", "All texts in German and English. The cookie <code>locale</code> stores the chosen language; the default is German")],
+     ["Guests are sent to the login page (/login), accounts without a site to the second step of the registration (/register/site).",
+      "Never accesses the database (<code>@/server/db</code>) itself. Data always comes from the Data Access Layer or through <code>/api</code>."]),
+    ("c-node", "Node.js", "runs the server",
+     "The program that runs all JavaScript code on the server. Pages, API, login, checks and database access run together in one process. This code never reaches the browser.",
      ["package.json", ".nvmrc", ".env", "scripts/seed.mjs", "scripts/data-csv.mjs", "scripts/e2e.mjs"],
-     [("npm run dev", "Development server with hot reload on <code>http://localhost:3000</code>"),
-      ("npm run build · npm start", "Production build, then the production server"),
-      ("npm run check", "TypeScript check + Vitest tests – must pass before every commit"),
-      ("npm run db:migrate · db:seed", "Apply the SQL migrations in <code>drizzle/</code> · reference data and (with <code>--demo</code>) the fictional demo data"),
-      ("npm run data:export · data:import", "Region data as CSV for spreadsheets – how another region sets up the platform: <code>docs/REPLICATION.md</code>"),
-      ("npm run e2e", "Seven acceptance suites, each with a fresh database and an own server"),
-      ("docker compose up -d --build", "The whole platform on a server: <code>docs/OPERATIONS.md</code>")],
-     ["Version: Node.js 24 (<code>.nvmrc</code>); 20.9 is the minimum.",
-      "<code>pg</code> is loaded by Node at runtime, not bundled (<code>serverExternalPackages</code>).",
-      "Modules marked <code>server-only</code> can only run here – never in the browser.",
-      "Vitest stays on 4.x: version 5 breaks <code>npm install</code> with npm 10."]),
-    ("c-app", "Next.js app", "station 1 · entry points",
-     "One Next.js 16 project (App Router) serves pages and the API. Every URL is a folder in <code>src/app/</code>.",
+     [("npm run dev", "Starts the app for development on <code>http://localhost:3000</code>. Code changes appear immediately"),
+      ("npm run build · npm start", "Creates the finished version of the app and starts it"),
+      ("npm run check", "Checks the code for errors and runs the automatic tests. Must succeed before every commit"),
+      ("npm run db:migrate · db:seed", "Updates the structure of the database with the files in <code>drizzle/</code> · fills in the reference data and, with <code>--demo</code> also the fictional demo data"),
+      ("npm run data:export · data:import", "Saves or loads region data as CSV files for spreadsheet programs. How another region sets up the platform: <code>docs/REPLICATION.md</code>"),
+      ("npm run e2e", "Tests the whole app from the user’s point of view in seven test series, each with an empty database and a server of its own"),
+      ("docker compose up -d --build", "Starts the whole platform on a server. Instructions: <code>docs/OPERATIONS.md</code>")],
+     ["Version: Node.js 24 (set in <code>.nvmrc</code>), at least 20.9.",
+      "The database driver <code>pg</code> is not packed into the app but loaded at start (<code>serverExternalPackages</code>).",
+      "Files marked <code>server-only</code> run only on the server, never in the browser.",
+      "The test tool Vitest stays on version 4: version 5 makes <code>npm install</code> fail with npm 10."]),
+    ("c-app", "Next.js app", "station 1 · entry point",
+     "The framework that holds everything together. It receives every request and delivers pages and data. Each address of the website is a folder in <code>src/app/</code>.",
      ["src/app/api/**/route.ts", "src/server/http.ts", "next.config.ts"],
-     [("api(request, name, run)", "Frame of every route: origin check for writes, session, one error format with a request id"),
-      ("readQuery · readJson · readId", "Validated query string, JSON body (size-limited) and numeric id"),
-      ("GET /api/offers", "route.ts: <code>readQuery</code> → <code>searchOffers</code> → JSON"),
-      ("/api/auth/[...all]", "Hands every <code>/api/auth/*</code> call to Better Auth (<code>toNextJsHandler</code>)")],
-     ["Route handlers stay thin: no SQL and no field filtering – that is the DAL’s job.",
-      "Writes need the app’s own <code>Origin</code> and a JSON body – a form on another website can send neither.",
-      "Errors: 400 invalid · 401 not logged in · 403 not allowed · 404 unknown · 409 conflict · 422 rule broken."]),
+     [("api(request, name, run)", "Surrounds every API address: checks where a change comes from, recognises the user and reports errors in a uniform format with a request number"),
+      ("readQuery · readJson · readId", "Read and check what was sent: search details, data up to a maximum size and entry numbers"),
+      ("GET /api/offers", "Example of a search: check the filters (<code>readQuery</code>), search (<code>searchOffers</code>), send the result back as JSON"),
+      ("/api/auth/[...all]", "Passes everything under <code>/api/auth/*</code> on to the login library Better Auth (<code>toNextJsHandler</code>)")],
+     ["The files for API addresses (route handlers) are short. Database queries and the choice of visible fields belong in the Data Access Layer.",
+      "Changes are only accepted if they come from the app itself (<code>Origin</code>) and contain JSON. This way, other websites cannot change anything in a user’s name.",
+      "Errors are reported with numbers. Their meaning is explained in section 06."]),
     ("c-auth", "Better Auth", "station 2 · who is asking?",
-     "Login library: creates accounts, checks passwords, sets the session cookie and keeps its data in its own <code>auth_*</code> tables.",
+     "The ready-made library for login. It creates accounts, checks passwords and recognises logged-in users by the session cookie. Its data is stored in separate tables (<code>auth_*</code>).",
      ["src/server/auth.ts", "src/server/viewer.ts", "src/lib/auth-client.ts", "src/lib/auth-errors.ts"],
-     [("auth", "Config: email + password, username plugin, password reset, Drizzle adapter, Next.js cookies"),
-      ("getViewer(headers)", "Guest · member with the current state of the site · administrator"),
-      ("authClient.*", "Browser: <code>signUp</code>, <code>signIn</code>, <code>signOut</code>, <code>requestPasswordReset</code>, <code>changePassword</code>"),
-      ("authErrorText(error, locale)", "Error code → readable sentence in German or English")],
-     ["<code>role</code> and <code>siteId</code> are set by the server only (<code>input: false</code>); an administrator exists only through the seed.",
-      "Role and site status are read on every request – a verification takes effect immediately.",
-      "Reset link: single use, 30 minutes, same answer for every address. Changing or resetting a password ends the other sessions.",
-      "Login attempts are rate-limited (3 per 10&nbsp;s, shared)."]),
+     [("auth", "The settings: login with email address or user name, new password by link, connection to the database"),
+      ("getViewer(headers)", "Finds out who is asking: guest, site (with its current status) or administrator"),
+      ("authClient.*", "The matching functions in the browser: register, log in, log out, request or change a password"),
+      ("authErrorText(error, locale)", "Turns an error code into an understandable sentence in German or English")],
+     ["Only the server sets the role (<code>role</code>) and the site (<code>siteId</code>). An administrator account is only created by the script that fills the database.",
+      "Role and site status are read again on every request. When a site is approved, this takes effect immediately.",
+      "The link for a new password works once and for 30\u00a0minutes. The answer is the same for every address, so it does not reveal who has an account. A new password ends all other logins.",
+      "Login attempts are limited: 3 within 10&nbsp;seconds, counted for all users together."]),
     ("c-zod", "Zod validation", "station 3 · is the input valid?",
-     "Checks every input before it reaches the database. One schema gives both the check and the TypeScript type.",
+     "Checks every input before it reaches the database: is everything there, is the format right, are the values allowed? The rules are written down in schemas, which the program code uses as well.",
      ["src/server/validation/common.ts", "src/server/validation/offers.ts", "src/server/validation/sites.ts", "src/server/validation/registration.ts", "src/server/validation/requests.ts"],
-     [("offerInput · offerUpdate", "Body of an offer; a draft needs only a title. Fields the server sets are dropped"),
-      ("offerSearchQuery", "Filters of list and map: scope, radius, search term, type, form, origin, frequency, delivery, minimum quantity"),
-      ("siteRegistration · siteProfile", "Site step of the registration · what a site may change itself"),
-      ("requestInput · requestSearchQuery · responseInput", "Body of a request, the search over requests, a response with an optional own offer"),
-      ("line() · paragraph()", "Text without control or invisible characters – two names never look alike while being different")],
-     ["The offer form in the browser uses the same schemas – the server check is the one that counts.",
-      "Unknown keys are dropped: a request cannot set owner, status, role or verification."]),
-    ("c-dal", "Data Access Layer", "station 4 · may they?",
-     "The only way to the data. Every function starts with the access rule and returns exactly the fields that viewer may see.",
+     [("offerInput · offerUpdate", "Rules for the details of an offer. A draft only needs a title. Values that only the server may set are ignored"),
+      ("offerSearchQuery", "Permitted filters of list and map, e.g. area, radius, search term, type, form, origin and minimum quantity"),
+      ("siteRegistration · siteProfile", "Details of a site during registration · details a site may change itself later"),
+      ("requestInput · requestSearchQuery · responseInput", "Rules for a material request, for searching requests and for a response to one"),
+      ("line() · paragraph()", "Reject texts with invisible characters, so that two names cannot look the same and still be different")],
+     ["The offer form in the browser uses the same rules and reports errors early. What counts is the check on the server.",
+      "Details that are not intended are discarded. Nobody can assign themselves an offer, a role or an approval this way."]),
+    ("c-dal", "Data Access Layer", "station 4 · is it allowed?",
+     "The only way to the data. Every function first checks whether the user is allowed to do this, and then returns only what this user may see.",
      ["src/server/access.ts", "src/server/dal/offers.ts", "src/server/dal/offer-view.ts", "src/server/dal/sites.ts", "src/server/dal/enquiries.ts", "src/server/dal/map.ts", "src/server/dal/admin.ts", "src/server/dal/alerts.ts", "src/server/dal/assessments.ts", "src/server/dal/contracts.ts · payments.ts · chain.ts · journey.ts", "src/server/dal/requests.ts · request-view.ts", "src/server/dal/matches.ts", "src/server/dal/interests.ts"],
-     [("requireSite · requireVerifiedSite · requireBrowse · requireAdmin", "Access rules as functions; a refusal becomes 401, 403 or 404"),
-      ("searchOffers(viewer, query)", "Local park or radius with the same filters; search term: every word in title, description or an “other” name; only active offers of verified sites"),
-      ("createOffer · updateOffer · publishOffer · closeOffer", "Owner from the session; ownership in every write; revision check"),
-      ("offerCard() · offerDetail() · publicMap()", "Allow-lists: what a member sees, what the public sees"),
-      ("createEnquiry · respondToEnquiry", "Private between two sites; limits counted under a lock"),
-      ("createRequest · publishRequest · closeRequest", "Requests follow the offer lifecycle; closing names fulfilled or withdrawn"),
-      ("createResponse · replyToResponse", "One response per site and request, one reply; only the two sites can read it"),
-      ("listMatches · getMatch", "Matches of the own active listings, computed on every call, never stored"),
-      ("createInterest · decideInterest", "Interest in a listing of another site; accepting counts the accepted quantities under a lock"),
-      ("saveAssessment · getImpactOverview", "Private assessments per site (feasibility, environment) · own circularity overview")],
-     ["<code>import \"server-only\"</code>: using it in a client component fails the build.",
-      "Another site’s offer or enquiry answers like a missing one (404).",
-      "The street address of a site leaves the server only for its owner and the administrator."]),
-    ("c-rule", "Domain rules", "pure functions",
-     "Plain data and functions without a database: value lists, status flows and the rules of an offer. Used by server and browser alike.",
+     [("requireSite · requireVerifiedSite · requireBrowse · requireAdmin", "The access rules: own site, approved site, permission to read, administrator. If a rule is not met, the request is rejected"),
+      ("searchOffers(viewer, query)", "Finds active offers of verified sites in the own industrial park or within a radius. Every word of the search term must appear in the title, the description or a name entered under “other”"),
+      ("createOffer · updateOffer · publishOffer · closeOffer", "Create, change, publish and close offers. Only the owner can do this, and only based on the latest version"),
+      ("offerCard() · offerDetail() · publicMap()", "Determine which details of an offer or the map are visible to members and to the public"),
+      ("createEnquiry · respondToEnquiry", "Questions about an offer and the answer to them, visible only to the two sites. The number of questions is limited"),
+      ("createRequest · publishRequest · closeRequest", "Create, publish and close material requests. On closing, the reason is recorded: fulfilled or withdrawn"),
+      ("createResponse · replyToResponse", "Responses to a request. One per site, with one reply. Only the two sites can read them"),
+      ("listMatches · getMatch", "Find matching partners for the own active offers and requests. The result is calculated anew each time"),
+      ("createInterest · decideInterest", "Express interest in an offer or request and decide on it. No more can be accepted than is available"),
+      ("saveAssessment · getImpactOverview", "Save a site’s own cost and environmental comparisons, visible only to that site · overview of what has been achieved")],
+     ["Protected by <code>import \"server-only\"</code>: if this code were used in the browser, the build would stop with an error.",
+      "If someone requests an entry they may not see, the answer is “not found” (404). This way, nobody learns that it exists.",
+      "Only the site itself and the administrator see its street address."]),
+    ("c-rule", "Domain rules", "rules of the marketplace",
+     "The rules of the marketplace: permitted values, status changes and calculations. They work without a database and are used by server and browser alike.",
      ["src/server/domain/listing.ts", "src/server/domain/status.ts", "src/server/domain/publish.ts", "src/server/domain/attributes.ts", "src/server/domain/price.ts · delivery.ts · units.ts · geo.ts", "src/server/domain/request-rules.ts", "src/server/domain/matching.ts", "src/server/domain/negotiation.ts · journey.ts", "src/server/domain/feasibility.ts · environment.ts"],
-     [("offerProblems(offer, catalogue, mode)", "What must be valid in a draft and complete before publishing – with upper limits: 500 t per listing, 100 000 € per unit, dates at most two years ahead"),
-      ("applicableAttributes · attributeProblems", "Which technical fields apply to a form and whether the values are valid"),
-      ("effectiveOfferStatus · offerFlow", "draft, active, expired (derived), closed"),
-      ("RESPONSIBILITIES · payerOf · convertPrice", "Who loads, transports, unloads · who pays · €/t ↔ €/kg only within mass"),
-      ("distanceKm(a, b)", "Straight line; unknown coordinates give unknown, never 0"),
-      ("requestProblems(request, catalogue, mode)", "What must be valid in a request draft and complete before publishing"),
-      ("evaluateMatch(request, offer, catalogue)", "Each criterion met, failed, unknown or processing → one of four results"),
-      ("changedTerms · negotiationActions · countsAsVerifiedOutcome", "Terms a counterproposal changed · what each side may do now · which exchange is a verified outcome"),
-      ("calculateFeasibility · calculateEnvironment", "Delivered cost, net proceeds, break-even · route comparison with reference displacement")],
-     ["Database, API, tests and UI use the same values.",
-      "Every rule has unit tests named after the test register (AT-L1-…, AT-L2-…, NT-…)."]),
-    ("c-db", "Drizzle ORM + PostgreSQL", "station 5 · safe SQL",
-     "Drizzle builds typed, parameterised SQL – no SQL injection. PostgreSQL 17 stores the data.",
+     [("offerProblems(offer, catalogue, mode)", "Checks what is missing or wrong in an offer, as a draft or before publishing. Upper limits: 500\u00a0t per offer, 100\u00a0000\u00a0€ per unit, dates at most two years ahead"),
+      ("applicableAttributes · attributeProblems", "Determine which technical details fit a material form and whether the values are valid"),
+      ("effectiveOfferStatus · offerFlow", "The status of an offer: draft, active, expired or closed. “Expired” follows automatically from the date"),
+      ("RESPONSIBILITIES · payerOf · convertPrice", "Who loads, transports and unloads · who pays · conversion of prices, e.g. from €/t to €/kg"),
+      ("distanceKm(a, b)", "Distance between two places as a straight line. If a location is missing, the result is “unknown”, not 0"),
+      ("requestProblems(request, catalogue, mode)", "Checks what is missing or wrong in a material request, as a draft or before publishing"),
+      ("evaluateMatch(request, offer, catalogue)", "Compares a request with an offer and gives one of four results, see section 10"),
+      ("changedTerms · negotiationActions · countsAsVerifiedOutcome", "What a counterproposal has changed · what each side may do now · which exchange counts as really carried out"),
+      ("calculateFeasibility · calculateEnvironment", "Calculate costs, proceeds and the quantity from which an exchange pays off · compare the environmental effect of two routes")],
+     ["Database, API, tests and pages all use the same values.",
+      "Every rule is tested automatically. The tests carry the numbers of the test list (AT-L1-…, AT-L2-…, NT-…)."]),
+    ("c-db", "Drizzle ORM + PostgreSQL", "station 5 · store and read",
+     "PostgreSQL 17 is the database that stores all data. Drizzle translates the program code into database queries (SQL). Input is passed separately, so it cannot smuggle in commands of its own (SQL injection).",
      ["src/server/db/client.ts", "src/server/db/schema.ts", "src/server/db/auth-schema.ts", "drizzle.config.ts"],
-     [("db", "Drizzle client over a <code>pg</code> pool (max 10 connections, one pool per process)"),
-      ("schema.ts", "27 tables: companies, sites, parks, material catalogue, offers with parts and history, enquiries, requests with parts, history and responses, negotiations with revisions, exchanges with history, private assessments, emission factors, contracts and simulated payments with their audit trails, chain consents, saved searches, notifications and listing interests"),
-      ("auth-schema.ts", "auth_users, auth_sessions, auth_accounts, auth_verifications"),
-      ("db:push · db:seed · db:studio", "Write schema to the DB · seed reference and demo data · browse the data")],
-     ["CHECK rules enforce the value lists, positive quantities and that a published offer is complete.",
-      "The material catalogue is data: a new category needs rows, not a new table."]),
+     [("db", "The connection to the database through the driver <code>pg</code>, with at most 10 connections at the same time"),
+      ("schema.ts", "The 27 tables of the platform, from companies, sites and offers to contracts and simulated payments. Section 08 lists them all"),
+      ("auth-schema.ts", "The 4 tables for the login: users, logins, passwords and confirmation links"),
+      ("db:push · db:seed · db:studio", "Transfer the table structure to the database · fill in reference and demo data · view the data")],
+     ["The database also checks for itself: only permitted values, only positive quantities, and a published offer must be complete.",
+      "New material categories can be added without changing the structure of the database."]),
 ]
 
 
@@ -1090,46 +1146,56 @@ def components_section():
 
 # ---------- API by feature ------------------------------------------------------------
 
+API_ERRORS = [
+    ("400", "Input invalid"),
+    ("401", "Not logged in"),
+    ("403", "Not allowed"),
+    ("404", "Not found"),
+    ("409", "Conflict, e.g. changed in the meantime"),
+    ("422", "A rule is not met"),
+    ("429", "Too many requests"),
+    ("503", "Database not available"),
+]
 API_STATE = {"live": ("✅", "live"), "planned": ("⏳", "planned"), "proposed": ("◇", "proposal")}
 
 API_GROUPS = [
     ("0", "Accounts and sites", [
         ("POST", "/api/auth/sign-up/email", "c-auth", "everyone",
          "email, password, name, username, companyName, vatId, materialInterest",
-         "user + session cookie · 400 with code (e.g. <code>INVALID_VAT_ID</code>) · <code>role</code> or <code>siteId</code> in the body are refused", "live"),
+         "new account, logged in at once · 400 with the reason (e.g. <code>INVALID_VAT_ID</code>) · a role or site sent along (<code>role</code>, <code>siteId</code>) is refused", "live"),
         ("POST", "/api/auth/sign-in/email · /username", "c-auth", "everyone", "email or username, password, rememberMe",
-         "session cookie · too many tries → rate limit", "live"),
+         "login successful, session cookie set · short lock after too many attempts", "live"),
         ("POST", "/api/auth/request-password-reset", "c-auth", "everyone", "email, redirectTo",
-         "always the same answer · the link is single-use and valid 30 minutes", "live"),
+         "sends a link for a new password · works once, for 30\u00a0minutes · always the same answer, whether or not the account exists", "live"),
         ("POST", "/api/auth/reset-password · /change-password", "c-auth", "everyone · account", "token + newPassword · currentPassword + newPassword",
-         "password changed, other sessions ended", "live"),
+         "password changed, all other logins ended", "live"),
         ("GET", "/api/auth/verify-email", "c-auth", "everyone", "token from the mail, callbackURL",
-         "address confirmed, nobody is logged in · only with a mail server", "live"),
-        ("POST", "/api/auth/sign-out", "c-auth", "account", "–", "session deleted", "live"),
-        ("POST", "/api/dev/demo-login", "c-auth", "local next dev on 127.0.0.1 only", "login (one of the demo logins)",
-         "session cookie – the passwords of <code>.env.demo</code> stay on the server · 404 in every build and on a dev server reachable from the network", "live"),
+         "email address confirmed, login still necessary · only with a mail server", "live"),
+        ("POST", "/api/auth/sign-out", "c-auth", "account", "–", "logged out", "live"),
+        ("POST", "/api/dev/demo-login", "c-auth", "only on the developer’s own computer", "login (one of the demo logins)",
+         "logged in as a demo user; the passwords from <code>.env.demo</code> stay on the server · 404 in the finished app and whenever the server can be reached from the network", "live"),
         ("POST", "/api/registration/site", "c-dal", "account without a site", "industry, siteName, address, parkId?, contact, capabilities",
-         "<code>{ siteId }</code> – site created as pending · 409 if the account already has one", "live"),
+         "<code>{ siteId }</code> – site created, waiting for approval · 409 if the account already has one", "live"),
         ("GET · PUT", "/api/my/site", "c-dal", "own site", "profile: description, contact, capabilities, visibility",
-         "own site with address and verification status · never changes status, address or company", "live"),
+         "own site with address and status · status, address and company cannot be changed here", "live"),
         ("GET", "/api/my/account/export", "c-dal", "own account", "–",
-         "everything stored as one JSON file · 5 per hour", "live"),
+         "all stored data as one JSON file · at most 5 times per hour", "live"),
         ("POST", "/api/my/account/close", "c-dal", "own account", "password, confirm",
-         "login deleted, records of deals stay · 403 <code>WRONG_PASSWORD</code> · 409 <code>OPEN_BUSINESS</code>", "live"),
-        ("GET", "/api/health", "c-db", "everyone", "–", "<code>{ ok: true, db: \"up\" }</code> · 503 when the DB is down", "live"),
+         "account deleted, documents on completed deals are kept · 403 <code>WRONG_PASSWORD</code> · 409 <code>OPEN_BUSINESS</code>, as long as something is still open", "live"),
+        ("GET", "/api/health", "c-db", "everyone", "–", "shows whether app and database are running: <code>{ ok: true, db: \"up\" }</code> · otherwise 503", "live"),
     ]),
     ("1", "Offers of the own site", [
         ("GET · POST", "/api/my/offers", "c-dal", "own site (not declined)", "offer fields; only title is required",
-         "list of own offers in every status · <code>{ id, revision }</code> of the new draft", "live"),
+         "all own offers · when creating: number and version of the new draft <code>{ id, revision }</code>", "live"),
         ("GET · PUT · DELETE", "/api/my/offers/[id]", "c-dal", "owner", "offer fields + expectedRevision",
          "edit form data · 409 <code>STALE</code> with <code>currentRevision</code> · 422 with fields · delete only drafts", "live"),
-        ("PUT · DELETE", "/api/my/offers/[id]/photo", "c-dal", "owner", "data (base64 of a JPG, PNG or WebP ≤ 5 MB)",
-         "<code>{ photo }</code> – stored only as a picture the server drew anew (no metadata) · 422 <code>PHOTO_TYPE</code> · <code>PHOTO_UNREADABLE</code>", "live"),
+        ("PUT · DELETE", "/api/my/offers/[id]/photo", "c-dal", "owner", "data (base64 of a JPG, PNG or WebP ≤ 5\u00a0MB)",
+         "<code>{ photo }</code> – the server saves a newly created copy without hidden details such as the place of the photo · 422 <code>PHOTO_TYPE</code> · <code>PHOTO_UNREADABLE</code>", "live"),
         ("POST", "/api/my/offers/[id]/publish · /renew", "c-dal", "owner, verified site", "expectedRevision?",
          "<code>{ id, revision, expiresAt }</code> · 422 lists what is missing · 403 <code>NOT_VERIFIED</code>", "live"),
-        ("POST", "/api/my/offers/[id]/close", "c-dal", "owner", "–", "<code>{ status: \"closed\" }</code> – safe to repeat", "live"),
-        ("GET", "/api/my/enquiries", "c-dal", "own site", "–", "received and sent enquiries with the listing they belong to", "live"),
-        ("POST", "/api/my/enquiries/[id]/response", "c-dal", "receiving site, verified", "response", "answered once · 409 if already answered", "live"),
+        ("POST", "/api/my/offers/[id]/close", "c-dal", "owner", "–", "<code>{ status: \"closed\" }</code> – calling it twice does no harm", "live"),
+        ("GET", "/api/my/enquiries", "c-dal", "own site", "–", "received and sent enquiries with the offer they belong to", "live"),
+        ("POST", "/api/my/enquiries/[id]/response", "c-dal", "receiving site, verified", "response", "answer saved · 409 if the enquiry has already been answered", "live"),
     ]),
     ("2", "Discovery and contact", [
         ("GET", "/api/offers", "c-dal", "verified site · administrator",
@@ -1140,17 +1206,17 @@ API_GROUPS = [
         ("POST", "/api/offers/[id]/enquiries", "c-dal", "verified site", "topic, message",
          "<code>{ id, ref }</code> · 409 own or unavailable offer · 429 above 5 per offer or 30 per day", "live"),
         ("GET", "/api/offers/[id]/photo", "c-dal", "whoever may see the offer · owner always", "id",
-         "the cover photo (WebP, re-encoded on upload) · 404 without a photo or without access", "live"),
+         "the photo of the offer (WebP) · 404 if there is none or the user may not see it", "live"),
         ("GET", "/api/sites · /api/sites/[id]", "c-dal", "verified site · administrator", "q?, industry?, capability?, parkId?",
          "directory and profile – park and city, never the street; contact only if the site shows it", "live"),
         ("GET", "/api/map", "c-dal", "verified site · administrator", "same query as /api/offers",
-         "parks, sites (position rounded to ~100 m) and the offers of that search", "live"),
+         "parks, sites (position rounded to ~100\u00a0m) and the offers of that search", "live"),
         ("GET · POST", "/api/my/saved-searches", "c-dal", "own site · saving: verified site", "name, query (query string of /offers)",
          "the site’s saved searches · <code>{ id }</code> · 422 <code>TOO_MANY</code> above 20 per site", "live"),
         ("DELETE", "/api/my/saved-searches/[id]", "c-dal", "own site", "–", "<code>{ id }</code> – its notices go with it · 404 for another site’s search", "live"),
         ("GET", "/api/my/notifications", "c-dal", "own site", "–", "<code>{ unread, items[] }</code> – newest 50 with offer and matching search", "live"),
-        ("POST", "/api/my/notifications/read", "c-dal", "own site", "ids? (none = all)", "<code>{ updated }</code> – ids of other sites change nothing", "live"),
-        ("GET", "/api/catalogue", "c-dal", "everyone", "–", "categories, types, forms, units, attribute definitions, parks", "live"),
+        ("POST", "/api/my/notifications/read", "c-dal", "own site", "ids? (none = all)", "<code>{ updated }</code> – number of notices marked as read; notices of other sites stay unchanged", "live"),
+        ("GET", "/api/catalogue", "c-dal", "everyone", "–", "categories, types, forms, units, technical details and industrial parks", "live"),
     ]),
     ("3", "Public and administration", [
         ("GET", "/api/public/map", "c-dal", "everyone", "none – parameters are ignored",
@@ -1158,7 +1224,7 @@ API_GROUPS = [
         ("GET", "/api/admin/sites", "c-dal", "administrator", "status? (default pending), before?",
          "<code>{ sites[], counts, nextBefore }</code> with address, duplicate hint and history", "live"),
         ("POST", "/api/admin/sites/[id]/verification", "c-dal", "administrator", "status, note, latitude?, longitude?",
-         "decision recorded with reviewer, time and history · declining needs a note", "live"),
+         "decision saved with name, time and history · a reason is required when declining", "live"),
         ("POST", "/api/admin/categories/[id]", "c-dal", "administrator", "enabled", "category switched on or off", "live"),
     ]),
     ("4", "Material requests and matching (Level 2)", [
@@ -1179,9 +1245,9 @@ API_GROUPS = [
         ("GET · POST", "/api/my/responses · /[id]/reply", "c-dal", "own site · requester", "reply",
          "received and sent responses, older request versions marked · one reply (409 if answered)", "live"),
         ("GET", "/api/matches", "c-dal", "verified site", "–",
-         "per own active listing up to 20 candidates, best first; related offers and requests as distance-ordered recommendations", "live"),
+         "up to 20 matches for each own active offer or request, best first · plus similar entries as recommendations, nearest first", "live"),
         ("GET", "/api/matches/[requestId]/[offerId]", "c-dal", "verified site, owner of one side", "requestId, offerId",
-         "every criterion with its outcome, the result, preparation steps and possible processors", "live"),
+         "the result with every single criterion, necessary processing steps and companies that could do them", "live"),
         ("GET · POST", "/api/my/interests", "c-dal", "own site · sending: verified site", "targetKind (offer | request), offerId?, requestId?, quantity, unitKey, priceAmount?",
          "sent and received interests, newest 100 · <code>{ id }</code> · 422 when the unit is not the one of the listing · 409 while an own interest in the listing is pending · 429 above 30 per day", "live"),
         ("POST", "/api/my/interests/[id]/decision", "c-dal", "receiving site, verified", "decision (accepted | declined)",
@@ -1192,8 +1258,8 @@ API_GROUPS = [
         ("GET · POST", "/api/my/negotiations", "c-dal", "own site · verified site", "offerId, requestId?, terms, note?, validityDays",
          "incoming and outgoing negotiations · <code>{ id, ref }</code> · 409 <code>ALREADY_NEGOTIATING</code> · 429 above 20 per day", "live"),
         ("GET", "/api/my/negotiations/[id]", "c-dal", "the two sites", "id",
-         "every revision with the terms it changed, the actions the viewer may take · 404 for anyone else", "live"),
-        ("POST", "/api/my/negotiations/[id]/revisions", "c-dal", "counterpart (either site after expiry)", "expectedRevision, terms, note?, validityDays",
+         "all proposals with their changes and the steps that are possible now · 404 for everyone else", "live"),
+        ("POST", "/api/my/negotiations/[id]/revisions", "c-dal", "the other side (both sites after expiry)", "expectedRevision, terms, note?, validityDays",
          "<code>{ id, revision }</code> · 409 <code>STALE</code> · <code>NOT_YOUR_TURN</code> · <code>NEGOTIATION_CLOSED</code>", "live"),
         ("POST", "/api/my/negotiations/[id]/accept · /decline · /withdraw", "c-dal", "counterpart · author", "expectedRevision",
          "agreed (terms locked), declined or withdrawn · 409 <code>PROPOSAL_EXPIRED</code> for an expired proposal", "live"),
@@ -1205,28 +1271,28 @@ API_GROUPS = [
          "completed or cancelled (final) · 403 <code>NOT_RECEIVER</code> · cancelling records no delivery", "live"),
     ]),
     ("6", "Level 2 – feasibility and impact", [
-        ("PUT", "/api/my/assessments", "c-dal", "verified site, one side of the pair", "type, subject, expectedRevision, inputs",
+        ("PUT", "/api/my/assessments", "c-dal", "verified site involved", "type, subject, expectedRevision, inputs",
          "<code>{ id, revision, status, result }</code> · private to the own site · 409 <code>STALE</code> · 422 <code>FREIGHT_ALREADY_INCLUDED</code> · <code>FACTOR_MISMATCH</code> · <code>UNIT_NOT_MASS</code>", "live"),
         ("POST", "/api/my/assessments/[id]/approve", "c-dal", "owning site", "expectedRevision",
-         "released for the own overview · 422 <code>INCOMPLETE</code> without a comparative result", "live"),
-        ("GET", "/api/my/impact", "c-dal", "own site", "–", "exchanges (realised apart from simulated, <code>countsAsVerifiedOutcome()</code>) and released assessments, demo records summed apart", "live"),
-        ("GET", "/api/impact-factors", "c-dal", "everyone", "–", "factors with unit, version, geography, boundary, source and <code>sourceUrl</code> – four sourced, the rest example values", "live"),
+         "comparison released for the own overview · 422 <code>INCOMPLETE</code>, if it has no result yet", "live"),
+        ("GET", "/api/my/impact", "c-dal", "own site", "–", "completed exchanges, real and simulated ones separately (<code>countsAsVerifiedOutcome()</code>), and released comparisons · demo data is added up separately", "live"),
+        ("GET", "/api/impact-factors", "c-dal", "everyone", "–", "emission factors with unit, version, region, scope and source (<code>sourceUrl</code>) – four with a source, the rest are example values", "live"),
     ]),
-    ("7", "Level 2 – contract, simulated payment, chain benefit", [
+    ("7", "Level 2 – contract, simulated payment, combined benefit", [
         ("POST", "/api/my/negotiations/[id]/contract", "c-dal", "the two sites, verified", "–",
-         "<code>{ id, ref }</code> from the accepted revision · 409 <code>NOT_AGREED</code> · <code>CONTRACT_EXISTS</code>", "live"),
+         "<code>{ id, ref }</code> – contract created from the accepted proposal · 409 <code>NOT_AGREED</code> · <code>CONTRACT_EXISTS</code>", "live"),
         ("GET", "/api/my/contracts/[id]", "c-dal", "the two sites", "id",
-         "snapshot, fingerprint, <code>intact</code>, signatures (who, when), execution, history · 404 for anyone else", "live"),
+         "recorded terms, fingerprint, check for changes (<code>intact</code>), signatures, state of fulfilment and history · 404 for everyone else", "live"),
         ("POST", "/api/my/contracts/[id]/sign · /void", "c-dal", "the two sites, verified", "expectedRevision, snapshotHash, confirm · reason",
          "signed once per site · 409 <code>SNAPSHOT_CHANGED</code> · <code>SNAPSHOT_DAMAGED</code> · <code>ALREADY_SIGNED</code> · <code>CONTRACT_CLOSED</code>", "live"),
         ("GET · POST", "/api/my/exchanges/[id]/payments", "c-dal", "the two sites · payer", "idempotencyKey",
-         "amount due under the signed contract and the payment · same key = same payment · 409 <code>CONTRACT_NOT_SIGNED</code> · <code>PAYMENT_EXISTS</code> · 403 <code>NOT_PAYER</code>", "live"),
+         "amount due under the contract, and the payment · a double click does not create a second payment · 409 <code>CONTRACT_NOT_SIGNED</code> · <code>PAYMENT_EXISTS</code> · 403 <code>NOT_PAYER</code>", "live"),
         ("POST", "/api/my/payments/[id]/checkout · /capture · /cancel · /refund", "c-dal", "payer · either site · payer · payee", "outcome · idempotencyKey · reason",
-         "simulated checkout (signed confirmation) · capture after delivery (409 <code>NOT_DELIVERED</code>) · cancel · refund", "live"),
-        ("POST", "/api/payments/webhook", "c-dal", "payment provider (HMAC signature)", "KW-Signature header, event JSON",
-         "authorised or failed once per event id · 401 <code>INVALID_SIGNATURE</code> · 409 <code>AMOUNT_MISMATCH</code>", "live"),
-        ("GET · POST", "/api/my/negotiations/[id]/chain-consent", "c-dal", "the two sites (verified to write)", "consent, assessmentRevision, termsRevision",
-         "both releases and the combined chain benefit · 409 <code>NO_ASSESSMENT</code> · <code>STALE</code> · <code>STALE_TERMS</code>", "live"),
+         "pay (simulated) · collect the amount after delivery (otherwise 409 <code>NOT_DELIVERED</code>) · cancel · refund", "live"),
+        ("POST", "/api/payments/webhook", "c-dal", "payment service (with digital signature)", "KW-Signature header, event JSON",
+         "payment authorised or failed; each message counts only once · 401 <code>INVALID_SIGNATURE</code> · 409 <code>AMOUNT_MISMATCH</code>", "live"),
+        ("GET · POST", "/api/my/negotiations/[id]/chain-consent", "c-dal", "the two sites (changes: verified only)", "consent, assessmentRevision, termsRevision",
+         "releases of both sites and their combined benefit · 409 <code>NO_ASSESSMENT</code> · <code>STALE</code> · <code>STALE_TERMS</code>", "live"),
     ]),
 ]
 
@@ -1236,14 +1302,18 @@ def api_section():
     n_plan = sum(r[6] == "planned" for _, _, rs in API_GROUPS for r in rs)
     n_prop = sum(r[6] == "proposed" for _, _, rs in API_GROUPS for r in rs)
     out = ['<div class="conv">'
-           '<div class="card"><p class="k">Base</p><p>Same address as the app (<code>/api/…</code>), JSON in and out.</p></div>'
-           '<div class="card"><p class="k">Login</p><p>The session cookie is sent automatically on the same site – no token handling.</p></div>'
-           '<div class="card"><p class="k">Errors</p><p><code>{ error, requestId, fields? }</code> – 400 invalid · 401 · 403 · 404 · 409 conflict · 422 rule broken · 503 database down.</p></div>'
-           '<div class="card"><p class="k">Roles</p><p>The viewer comes from the session. A field that is missing in a response is not allowed for that viewer.</p></div>'
+           '<div class="card"><p class="k">Address</p><p>The API is part of the app and starts with <code>/api/</code>. Data is sent and returned as'
+             ' JSON.</p></div>'
+           '<div class="card"><p class="k">Login</p><p>The browser sends the session cookie with every request. Nothing else is needed to be recognised.</p></div>'
+           '<div class="card"><p class="k">Errors</p><p>Every error has a number (table below), an error code and a request number for finding it in the log: <code>{ '
+             'error, requestId, fields? }</code></p></div>'
+           '<div class="card"><p class="k">Roles</p><p>The server knows the role from the login. If a detail is missing in an answer, this user may not see it.</p></div>'
            '</div>']
+    out.append('<ul class="errs">' + "".join(f'<li><b>{n}</b>{e(t)}</li>' for n, t in API_ERRORS) + '</ul>')
     out.append('<ul class="stlegend">' + "".join(
         f'<li class="a-{k}"><i>{ic}</i>{t}</li>' for k, (ic, t) in API_STATE.items()) +
-        f'<li class="note">{n_live} live · {n_plan} planned for the rest of Level 2 (docs/FEATURES.md) · {n_prop} proposals.</li></ul>')
+        '<li class="note">' + L(f"{n_live} addresses are in use, {n_plan} planned, {n_prop} proposed.",
+                                f"{n_live} Adressen sind in Betrieb, {n_plan} geplant, {n_prop} vorgeschlagen.") + '</li></ul>')
     out.append('<div class="tw"><table class="api"><thead><tr><th>Endpoint</th><th>Who</th><th>Input</th><th>Returns</th><th>State</th></tr></thead><tbody>')
     for num, name, rows_ in API_GROUPS:
         out.append(f'<tr class="grp"><td colspan="5"><span class="gnum">{num}</span>{e(name)}</td></tr>')
@@ -1259,29 +1329,29 @@ def api_section():
 
 # ---------- set-up per operating system ----------------------------------------------
 
-_DB = "PostgreSQL 17 + user + database"
-_PKG = ("Packages", "", ["npm install"])
-_ENV_NOTE = "Paste the printed secret into <code>BETTER_AUTH_SECRET</code> in <code>.env</code>."
-_TABLES = ("Tables", "", ["npm run db:migrate"])
+_DB = "Database"
+_PKG = ("Additional packages", "", ["npm install"])
+_ENV_NOTE = "The first command creates the settings file <code>.env</code> and the second prints a secret key. Enter the key there at <code>BETTER_AUTH_SECRET</code>."
+_TABLES = ("Create tables", "", ["npm run db:migrate"])
 SETUP_OS = [
     ("macOS", "Terminal · Homebrew", [
-        ("Tools", "Needs Homebrew (brew.sh).", ["brew install node git"]),
+        ("Tools", "Requires the package manager Homebrew (brew.sh).", ["brew install node git"]),
         (_DB, "", ["scripts/setup-postgres.sh"]),
         _PKG,
         ("Settings", _ENV_NOTE, ["cp .env.example .env", "openssl rand -base64 32"]),
         _TABLES]),
     ("Ubuntu / Linux", "Terminal · apt + sudo", [
-        ("Tools", "Node via nvm – it reads <code>.nvmrc</code>; open a new terminal after installing nvm.",
+        ("Tools", "The tool nvm installs the right Node.js version (from <code>.nvmrc</code>). Open a new terminal after the second command.",
          ["sudo apt install -y git curl",
           "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash",
           "nvm install"]),
-        (_DB, "Asks for your sudo password.", ["scripts/setup-postgres.sh"]),
+        (_DB, "Asks for the administrator password (sudo).", ["scripts/setup-postgres.sh"]),
         _PKG,
         ("Settings", _ENV_NOTE, ["cp .env.example .env", "openssl rand -base64 32"]),
         _TABLES]),
     ("Windows", "PowerShell · winget", [
-        ("Tools", "Then open a new PowerShell.", ["winget install OpenJS.NodeJS.LTS", "winget install Git.Git"]),
-        (_DB, "Run PowerShell as administrator.",
+        ("Tools", "Afterwards, open a new PowerShell window.", ["winget install OpenJS.NodeJS.LTS", "winget install Git.Git"]),
+        (_DB, "Start PowerShell as administrator for this.",
          ["powershell -ExecutionPolicy Bypass -File scripts\\setup-postgres.ps1"]),
         _PKG,
         ("Settings", _ENV_NOTE,
@@ -1297,60 +1367,60 @@ def os_block(name, sub, steps):
         items.append(f'<li><span class="n">{n}</span><b>{e(title)}</b>'
                      + (f'<p class="note">{note}</p>' if note else "")
                      + '<div class="box">' + "".join(f'<code>{_esc(c)}</code>' for c in cmds) + '</div></li>')
-    return (f'<div class="osb"><p class="osh"><b>{e(name)}</b><span>{e(sub)}</span></p>'
+    return (f'<div class="card osb"><p class="osh"><b>{e(name)}</b><span>{e(sub)}</span></p>'
             f'<ol class="ossteps">{"".join(items)}</ol></div>')
 
 
 def page():
     fns = [
-        ("getViewer(headers)", '<span class="chip c-auth">server/viewer.ts</span>', "Guest, member with the current state of the site, or administrator", "pages, API routes"),
-        ("platformPage(need, path)", '<span class="chip c-app">app/(platform)/gate.tsx</span>', "Page access: redirect to login or site step, a notice, or the viewer", "every platform page"),
-        ("api(request, name, run)", '<span class="chip c-app">server/http.ts</span>', "Route frame: origin check, session, structured errors with a request id", "every /api route"),
-        ("requireVerifiedSite(viewer)", '<span class="chip c-dal">server/access.ts</span>', "Access rules as functions (+ <code>requireSite</code>, <code>requireBrowse</code>, <code>requireAdmin</code>)", "every DAL function"),
-        ("searchOffers(viewer, query)", '<span class="chip c-dal">server/dal/offers.ts</span>', "Own park or radius, same filters, distance, sorted", "/offers, /map, GET /api/offers"),
-        ("getOffer · listMyOffers · createOffer · updateOffer · publishOffer · closeOffer", '<span class="chip c-dal">server/dal/offers.ts</span>', "One offer, own offers, and every change of an own offer", "offer pages, /api/my/offers"),
-        ("listSavedSearches · createSavedSearch · deleteSavedSearch · listNotifications · markNotificationsRead · notifySavedSearches", '<span class="chip c-dal">server/dal/alerts.ts</span>', "Saved searches and notices of the own site; the check when an offer is published", "/offers, /notifications, header bell"),
-        ("createEnquiry · listEnquiries · respondToEnquiry", '<span class="chip c-dal">server/dal/enquiries.ts</span>', "Contact about one offer, private between two sites", "offer detail, dashboard"),
-        ("registerSite · getMySite · listSites · getSiteProfile", '<span class="chip c-dal">server/dal/sites.ts</span>', "Site step of the registration, own profile, directory", "/register/site, /account, /companies"),
-        ("exportMyData · closeMyAccount", '<span class="chip c-dal">server/dal/account.ts</span>', "Own data as one file · closing the account, records of deals stay for the other site", "/account"),
-        ("memberMap · publicMap", '<span class="chip c-dal">server/dal/map.ts</span>', "Map data for members · allow-listed public projection", "/map, /regional-map"),
-        ("searchRequests · getRequest · listMyRequests", '<span class="chip c-dal">server/dal/requests.ts</span>', "Open requests in the own park or a radius, one request, own requests in every status", "/requests, /my-requests"),
-        ("createRequest · updateRequest · publishRequest · renewRequest · closeRequest · deleteRequestDraft", '<span class="chip c-dal">server/dal/requests.ts</span>', "Every change of an own request, with revision check", "request form, /my-requests"),
-        ("createResponse · listResponses · replyToResponse", '<span class="chip c-dal">server/dal/requests.ts</span>', "One response per site and request, one reply, private between the two sites", "/requests/[id], /my-requests"),
-        ("listMatches · getMatch · ownOffersForRequest · ownRequestsForOffer", '<span class="chip c-dal">server/dal/matches.ts</span>', "Candidates of the own active listings · one comparison with preparation steps and possible processors", "/matches, compatibility on /requests/[id] and /offers/[id]"),
-        ("createInterest · decideInterest · listInterests · listAllocations · markInterestsRead", '<span class="chip c-dal">server/dal/interests.ts</span>', "Interest in a listing of another site with a quantity in its unit · accepted shares per own listing and the quantity left", "listing cards, /notifications, /dashboard, header bell"),
-        ("getNegotiationStart · startNegotiation · listNegotiations · getNegotiation", '<span class="chip c-dal">server/dal/negotiations.ts</span>', "Who negotiates with whom (from offer and request ownership), the first proposal, the own negotiations, one negotiation with every revision", "/negotiations, match and response pages"),
-        ("counterPropose · acceptProposal · endNegotiation", '<span class="chip c-dal">server/dal/negotiations.ts</span>', "Every change under a row lock with revision check: counter, accept, decline, withdraw", "/negotiations/[id]"),
-        ("planExchange · listExchanges · getExchange · updateExchange · completeExchange · cancelExchange", '<span class="chip c-dal">server/dal/exchanges.ts</span>', "Exchange of an agreed negotiation, its plan, receipt and quality (receiving site only), cancellation", "/exchanges, /negotiations/[id], dashboard"),
-        ("getMatchAssessments · getNegotiationFeasibility · saveAssessment · approveAssessment · getImpactOverview", '<span class="chip c-dal">server/dal/assessments.ts</span>', "Private feasibility and environmental assessments per site, approval and circularity overview", "/matches/[requestId]/[offerId], /negotiations/[id], /impact"),
-        ("createContract · getContract · signContract · voidContract", '<span class="chip c-dal">server/dal/contracts.ts</span>', "Frozen snapshot with SHA-256 fingerprint, signatures of both sites, derived execution", "/contracts/[id], /negotiations/[id]"),
-        ("getExchangePayment · createPayment · handleProviderEvent · capturePayment · cancelPayment · refundPayment", '<span class="chip c-dal">server/dal/payments.ts</span>', "Simulated payment under the signed contract, signed provider confirmation, idempotent steps", "/exchanges/[id], /api/payments/webhook"),
-        ("getTradeJourney", '<span class="chip c-dal">server/dal/journey.ts</span>', "Next step of a trade: seven steps from agreement to completed payment, who acts and where – read only", "/negotiations/[id], /contracts/[id], /exchanges/[id]"),
-        ("getChainView · setChainConsent · listChainBenefits", '<span class="chip c-dal">server/dal/chain.ts</span>', "Release of the own comparison and combined chain benefit once both sites released", "/negotiations/[id], /impact"),
-        ("getCatalogue · listParks", '<span class="chip c-dal">server/dal/catalogue.ts</span>', "Material categories, types, forms, units, attribute definitions, parks", "forms, filters, reference data"),
-        ("offerProblems(offer, catalogue, mode, today)", '<span class="chip c-rule">server/domain/publish.ts</span>', "Problems per field: draft rules or everything needed to publish", "server + offer form"),
-        ("requestProblems(request, catalogue, mode, today)", '<span class="chip c-rule">server/domain/request-rules.ts</span>', "Problems per field of a request: draft rules or everything needed to publish", "server + request form"),
-        ("evaluateMatch(request, offer, catalogue)", '<span class="chip c-rule">server/domain/matching.ts</span>', "Criterion by criterion → one of four results, no score", "dal/matches.ts"),
-        ("recommendations(candidates, matchedIds, limit)", '<span class="chip c-rule">server/domain/recommendations.ts</span>', "Related listings that are not shown as matches: filtered, sorted, nearest first, then limited", "dal/matches.ts"),
-        ("termProblems · changedTerms · negotiationActions · exchangeActions", '<span class="chip c-rule">server/domain/negotiation.ts</span>', "Rules of a proposal, the terms a revision changed, what each side may do now", "dal/negotiations.ts, dal/exchanges.ts, pages"),
-        ("calculateFeasibility · calculateEnvironment", '<span class="chip c-rule">server/domain/feasibility.ts · environment.ts</span>', "Delivered cost and net proceeds, break-even only for a positive contribution · route comparison, transport-only apart", "dal/assessments.ts"),
-        ("offerInput · offerSearchQuery", '<span class="chip c-zod">server/validation/offers.ts</span>', "Zod schemas + TypeScript types of an offer and of the search", "API routes, offer form"),
-        ("requestInput · requestSearchQuery · responseInput", '<span class="chip c-zod">server/validation/requests.ts</span>', "Zod schemas of a request, the request search and a response", "API routes, request form"),
-        ("negotiationStart · counterProposal · exchangeCompletion", '<span class="chip c-zod">server/validation/negotiations.ts</span>', "Zod schemas of a proposal, a decision and the steps of an exchange", "API routes, proposal and exchange forms"),
-        ("assessmentSave · assessmentApproval", '<span class="chip c-zod">server/validation/assessments.ts</span>', "Zod schemas of a feasibility or environmental assessment and its release", "API routes, assessment forms"),
-        ("makeFormatters(locale, t, units)", '<span class="chip c-fe">components/offers/format.ts</span>', "Quantity, price, date and distance written the same everywhere", "cards, detail, preview"),
-        ("apiRequest · apiErrorText", '<span class="chip c-fe">lib/api-client.ts</span>', "Call <code>/api/*</code> from a client component; errors as a sentence in DE/EN", "all forms"),
-        ("authClient · authErrorText", '<span class="chip c-fe">lib/auth-client.ts · auth-errors.ts</span>', "Sign-up, login, logout, password reset in the browser", "auth forms"),
+        ("getViewer(headers)", '<span class="chip c-auth">server/viewer.ts</span>', "Finds out who is asking: guest, site or administrator", "pages, API routes"),
+        ("platformPage(need, path)", '<span class="chip c-app">app/(platform)/gate.tsx</span>', "Decides whether a user may open a page. Otherwise shows a notice or leads to login or registration", "every platform page"),
+        ("api(request, name, run)", '<span class="chip c-app">server/http.ts</span>', "Surrounds every API address: checks the origin, recognises the user, reports errors uniformly", "every /api route"),
+        ("requireVerifiedSite(viewer)", '<span class="chip c-dal">server/access.ts</span>', "Allows only approved sites. Similar rules: <code>requireSite</code>, <code>requireBrowse</code>, <code>requireAdmin</code>", "every DAL function"),
+        ("searchOffers(viewer, query)", '<span class="chip c-dal">server/dal/offers.ts</span>', "Finds offers in the own industrial park or within a radius, with distance and sorting", "/offers, /map, GET /api/offers"),
+        ("getOffer · listMyOffers · createOffer · updateOffer · publishOffer · closeOffer", '<span class="chip c-dal">server/dal/offers.ts</span>', "Show one offer or all own offers; create, change, publish and close own offers", "offer pages, /api/my/offers"),
+        ("listSavedSearches · createSavedSearch · deleteSavedSearch · listNotifications · markNotificationsRead · notifySavedSearches", '<span class="chip c-dal">server/dal/alerts.ts</span>', "Manage saved searches and notices. When an offer is published, check which searches it matches", "/offers, /notifications, header bell"),
+        ("createEnquiry · listEnquiries · respondToEnquiry", '<span class="chip c-dal">server/dal/enquiries.ts</span>', "Questions and answers about an offer, visible only to the two sites", "offer detail, dashboard"),
+        ("registerSite · getMySite · listSites · getSiteProfile", '<span class="chip c-dal">server/dal/sites.ts</span>', "Register a site, show the own profile, list all sites and their profiles", "/register/site, /account, /companies"),
+        ("exportMyData · closeMyAccount", '<span class="chip c-dal">server/dal/account.ts</span>', "Download the own data as a file · close the account; documents on deals are kept for the other site", "/account"),
+        ("memberMap · publicMap", '<span class="chip c-dal">server/dal/map.ts</span>', "Data for the map: full view for members · only released details for the public", "/map, /regional-map"),
+        ("searchRequests · getRequest · listMyRequests", '<span class="chip c-dal">server/dal/requests.ts</span>', "Find open requests nearby, show one request, list the own requests", "/requests, /my-requests"),
+        ("createRequest · updateRequest · publishRequest · renewRequest · closeRequest · deleteRequestDraft", '<span class="chip c-dal">server/dal/requests.ts</span>', "Create, change, publish, renew, close or delete own requests, always based on the latest version", "request form, /my-requests"),
+        ("createResponse · listResponses · replyToResponse", '<span class="chip c-dal">server/dal/requests.ts</span>', "Respond to a request and reply to the response, once each. Visible only to the two sites", "/requests/[id], /my-requests"),
+        ("listMatches · getMatch · ownOffersForRequest · ownRequestsForOffer", '<span class="chip c-dal">server/dal/matches.ts</span>', "List matches for the own offers and requests · compare one pair in detail, with necessary processing steps", "/matches, compatibility on /requests/[id] and /offers/[id]"),
+        ("createInterest · decideInterest · listInterests · listAllocations · markInterestsRead", '<span class="chip c-dal">server/dal/interests.ts</span>', "Express interest with a quantity and decide on it · show accepted and remaining quantities", "listing cards, /notifications, /dashboard, header bell"),
+        ("getNegotiationStart · startNegotiation · listNegotiations · getNegotiation", '<span class="chip c-dal">server/dal/negotiations.ts</span>', "Determine who negotiates with whom, make the first proposal, show own negotiations with all proposals", "/negotiations, match and response pages"),
+        ("counterPropose · acceptProposal · endNegotiation", '<span class="chip c-dal">server/dal/negotiations.ts</span>', "Make a counterproposal, accept, decline or withdraw. Simultaneous changes cannot overwrite each other", "/negotiations/[id]"),
+        ("planExchange · listExchanges · getExchange · updateExchange · completeExchange · cancelExchange", '<span class="chip c-dal">server/dal/exchanges.ts</span>', "Plan the handover, change the date, record quantity and quality (receiving site only) or cancel", "/exchanges, /negotiations/[id], dashboard"),
+        ("getMatchAssessments · getNegotiationFeasibility · saveAssessment · approveAssessment · getImpactOverview", '<span class="chip c-dal">server/dal/assessments.ts</span>', "Save and release cost and environmental comparisons, private for each site · overview of what has been achieved", "/matches/[requestId]/[offerId], /negotiations/[id], /impact"),
+        ("createContract · getContract · signContract · voidContract", '<span class="chip c-dal">server/dal/contracts.ts</span>', "Create, show, sign or void a contract. Its terms are recorded unchangeably with a digital fingerprint", "/contracts/[id], /negotiations/[id]"),
+        ("getExchangePayment · createPayment · handleProviderEvent · capturePayment · cancelPayment · refundPayment", '<span class="chip c-dal">server/dal/payments.ts</span>', "Simulated payment for a signed contract: create, authorise, collect, cancel, refund. Repeating a step has no second effect", "/exchanges/[id], /api/payments/webhook"),
+        ("getTradeJourney", '<span class="chip c-dal">server/dal/journey.ts</span>', "Shows which of the seven steps from agreement to payment comes next, and who has to act", "/negotiations/[id], /contracts/[id], /exchanges/[id]"),
+        ("getChainView · setChainConsent · listChainBenefits", '<span class="chip c-dal">server/dal/chain.ts</span>', "Release the own comparison · show the combined benefit once both sites have released theirs", "/negotiations/[id], /impact"),
+        ("getCatalogue · listParks", '<span class="chip c-dal">server/dal/catalogue.ts</span>', "Material catalogue with categories, types, forms and units · industrial parks", "forms, filters, reference data"),
+        ("offerProblems(offer, catalogue, mode, today)", '<span class="chip c-rule">server/domain/publish.ts</span>', "Checks an offer and names what is missing or wrong in each field", "server + offer form"),
+        ("requestProblems(request, catalogue, mode, today)", '<span class="chip c-rule">server/domain/request-rules.ts</span>', "Checks a material request and names what is missing or wrong in each field", "server + request form"),
+        ("evaluateMatch(request, offer, catalogue)", '<span class="chip c-rule">server/domain/matching.ts</span>', "Compares a request with an offer and gives one of four results (section 10)", "dal/matches.ts"),
+        ("recommendations(candidates, matchedIds, limit)", '<span class="chip c-rule">server/domain/recommendations.ts</span>', "Suggests similar offers and requests that are not matches, nearest first", "dal/matches.ts"),
+        ("termProblems · changedTerms · negotiationActions · exchangeActions", '<span class="chip c-rule">server/domain/negotiation.ts</span>', "Check a proposal, show what has changed and which steps each side may take now", "dal/negotiations.ts, dal/exchanges.ts, pages"),
+        ("calculateFeasibility · calculateEnvironment", '<span class="chip c-rule">server/domain/feasibility.ts · environment.ts</span>', "Calculate costs, proceeds and the quantity from which an exchange pays off · compare the environmental effect of two routes", "dal/assessments.ts"),
+        ("offerInput · offerSearchQuery", '<span class="chip c-zod">server/validation/offers.ts</span>', "Input rules for offers and for the offer search", "API routes, offer form"),
+        ("requestInput · requestSearchQuery · responseInput", '<span class="chip c-zod">server/validation/requests.ts</span>', "Input rules for requests, for the request search and for responses", "API routes, request form"),
+        ("negotiationStart · counterProposal · exchangeCompletion", '<span class="chip c-zod">server/validation/negotiations.ts</span>', "Input rules for proposals, decisions and the steps of an exchange", "API routes, proposal and exchange forms"),
+        ("assessmentSave · assessmentApproval", '<span class="chip c-zod">server/validation/assessments.ts</span>', "Input rules for cost and environmental comparisons and their release", "API routes, assessment forms"),
+        ("makeFormatters(locale, t, units)", '<span class="chip c-fe">components/offers/format.ts</span>', "Writes quantities, prices, dates and distances the same way everywhere", "cards, detail, preview"),
+        ("apiRequest · apiErrorText", '<span class="chip c-fe">lib/api-client.ts</span>', "Send a request from the browser to <code>/api/*</code> and turn errors into understandable sentences", "all forms"),
+        ("authClient · authErrorText", '<span class="chip c-fe">lib/auth-client.ts · auth-errors.ts</span>', "Registration, login, logout and new password in the browser", "auth forms"),
     ]
     tools = [
-        ('<span class="c-node"><i class="dot"></i></span>Node.js ≥ 20.9 + npm', "Runs the server; npm installs packages and runs the scripts", "package.json, .nvmrc"),
-        ('<span class="c-app"><i class="dot"></i></span>Next.js 16 (App Router)', "Pages and API in one project, server + client components", "src/app/"),
-        ('<span class="c-fe"><i class="dot"></i></span>React 19 · Tailwind CSS v4', "User interface, design tokens from Figma", "src/components/, globals.css"),
-        ('<span class="c-auth"><i class="dot"></i></span>Better Auth 1.7', "Sign-up, login (email or username), session cookie, rate limit", "server/auth.ts"),
-        ('<span class="c-zod"><i class="dot"></i></span>Zod 4', "Checks every input; one schema = validation + TypeScript type", "server/validation/"),
-        ('<span class="c-db"><i class="dot"></i></span>Drizzle ORM + drizzle-kit', "Typed, parameterised SQL; push / pull / migrate / studio", "server/db/, drizzle.config.ts"),
-        ('<span class="c-db"><i class="dot"></i></span>PostgreSQL 17 + pg', "The database, one connection pool per process", "scripts/setup-postgres.*"),
-        ('<span style="--c:var(--line-strong)"><i class="dot"></i></span>Vitest 4 · TypeScript 5.9', "Unit tests for pure functions · type check", "*.test.ts"),
+        ('<span class="c-node"><i class="dot"></i></span>Node.js ≥ 20.9 + npm', "Runs the program code on the server; npm installs additional packages and starts scripts", "package.json, .nvmrc"),
+        ('<span class="c-app"><i class="dot"></i></span>Next.js 16 (App Router)', "Framework for pages and API in one project", "src/app/"),
+        ('<span class="c-fe"><i class="dot"></i></span>React 19 · Tailwind CSS v4', "Structure and design of the pages; colours and spacing come from the Figma design", "src/components/, globals.css"),
+        ('<span class="c-auth"><i class="dot"></i></span>Better Auth 1.7', "Registration and login, recognises logged-in users, limits login attempts", "server/auth.ts"),
+        ('<span class="c-zod"><i class="dot"></i></span>Zod 4', "Checks every input against fixed rules", "server/validation/"),
+        ('<span class="c-db"><i class="dot"></i></span>Drizzle ORM + drizzle-kit', "Connects program code and database, and transfers changes to the table structure", "server/db/, drizzle.config.ts"),
+        ('<span class="c-db"><i class="dot"></i></span>PostgreSQL 17 + pg', "The database that stores all data, with the matching driver", "scripts/setup-postgres.*"),
+        ('<span style="--c:var(--line-strong)"><i class="dot"></i></span>Vitest 4 · TypeScript 5.9', "Automatic tests · finds errors in the code before it runs", "*.test.ts"),
     ]
     H = []
     H.append('<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -1366,110 +1436,123 @@ def page():
              '<button type="button" data-theme-set="dark" aria-pressed="false"><span aria-hidden="true">☾</span>Dark</button>'
              '</div></div></div><main class="wrap">')
     H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-12-18</p>'
-             '<h1>How the platform works – and how to build on it</h1>'
-             '<p class="lead">One Next.js project holds the pages and the API of the material marketplace: offers (Level 1), requests, matching, negotiations, exchanges, assessments, contracts and simulated payments (Level 2). Every request walks '
-             'the same five stations on the server before it touches the database. This page shows the layers, the features, the request path, '
-             'the API, the server functions, the database and the tools – everything you need to add a page or a feature.</p>'
-             '<p class="lead">Try it: <a href="https://lu4k87.github.io/web_kreiswerts/app/">live demo</a> – the unchanged app runs '
-             'entirely in your browser, with fictional data and demo logins; how it works: <code>demo/README.md</code>.</p>'
+             '<h1>How the platform works – and how to extend it</h1>'
+             '<p class="lead">KreiswertS is a marketplace for leftover materials: companies offer what they no longer need, others look for what '
+             'they can use. This page explains how the software behind it is built. Each section starts with a plain explanation, '
+             'followed by the details for developers.</p><p class="lead">The platform was built in two steps. <b>Level 1</b> covers '
+             'company accounts, offers, search and map. <b>Level 2</b> adds material requests, matching, negotiations, exchanges, '
+             'assessments, contracts and simulated payments. Both are finished, except for the legal pages, which are still '
+             'drafts.</p>'
+             '<p class="lead">Try it: <a href="https://lu4k87.github.io/web_kreiswerts/app/">live demo</a> (technical background: <code>demo/README.md</code>). The unchanged app runs there entirely in the '
+             'browser, with fictional companies and ready-made logins.</p>'
              '<div class="stack">'
-             '<div class="card c-app"><p class="k"><i class="dot"></i>Language · framework</p><p class="v">TypeScript · Next.js 16<span>Node.js ≥ 20.9, App Router</span></p></div>'
-             '<div class="card c-fe"><p class="k"><i class="dot"></i>Interface</p><p class="v">React 19 · Tailwind v4<span>DE/EN switch, Figma tokens</span></p></div>'
-             '<div class="card c-dal"><p class="k"><i class="dot"></i>Backend · security</p><p class="v">Better Auth · Zod · DAL<span>Login, input checks, who sees what</span></p></div>'
-             '<div class="card c-db"><p class="k"><i class="dot"></i>Data</p><p class="v">Drizzle ORM<span>PostgreSQL 17</span></p></div>'
+             '<div class="card c-app"><p class="k"><i class="dot"></i>Language · framework</p><p class="v">TypeScript · Next.js 16<span>The basis of pages and server</span></p></div>'
+             '<div class="card c-fe"><p class="k"><i class="dot"></i>Interface</p><p class="v">React 19 · Tailwind v4<span>What users see, in German and English</span></p></div>'
+             '<div class="card c-dal"><p class="k"><i class="dot"></i>Backend · security</p><p class="v">Better Auth · Zod · DAL<span>Login, checks of all input, access rights</span></p></div>'
+             '<div class="card c-db"><p class="k"><i class="dot"></i>Data</p><p class="v">PostgreSQL 17 · Drizzle<span>Stores and reads all data</span></p></div>'
              '</div>'
              '<div><p class="k eyebrow" style="margin-top:8px">Colour key – the same colour means the same part everywhere on this page</p>'
              '<ul class="key">'
-             '<li class="c-fe"><i></i><b>Frontend</b><span>browser · components</span></li>'
-             '<li class="c-app"><i></i><b>1 Next.js app</b><span>page.tsx · /api routes</span></li>'
-             '<li class="c-auth"><i></i><b>2 Login</b><span>Better Auth</span></li>'
-             '<li class="c-zod"><i></i><b>3 Validation</b><span>Zod</span></li>'
-             '<li class="c-dal"><i></i><b>4 Access rules</b><span>Data Access Layer</span></li>'
-             '<li class="c-db"><i></i><b>5 Data</b><span>Drizzle · PostgreSQL</span></li>'
-             '<li class="err"><i></i><b>Error · never</b><span>400 · forbidden</span></li>'
+             '<li class="c-fe"><i></i><b>Frontend</b><span>what users see</span></li>'
+             '<li class="c-app"><i></i><b>1 Next.js app</b><span>receives every request</span></li>'
+             '<li class="c-auth"><i></i><b>2 Login</b><span>who is asking?</span></li>'
+             '<li class="c-zod"><i></i><b>3 Validation</b><span>is the input valid?</span></li>'
+             '<li class="c-dal"><i></i><b>4 Access rules</b><span>what is allowed?</span></li>'
+             '<li class="c-db"><i></i><b>5 Data</b><span>database</span></li>'
+             '<li class="err"><i></i><b>Error · not allowed</b><span>rejected or forbidden</span></li>'
              '</ul></div>'
              '<nav aria-label="Contents"><p class="k eyebrow" style="margin-top:8px">On this page</p><ul class="toc">'
-             '<li><a href="#s1">Big picture</a></li><li><a href="#s2">Features + progress</a></li>'
-             '<li><a href="#s3">Components</a></li><li><a href="#s4">Request path</a></li><li><a href="#s5">Data in pages</a></li>'
+             '<li><a href="#s1">Overview</a></li><li><a href="#terms">Terms explained</a></li><li><a href="#s2">Features + progress</a></li>'
+             '<li><a href="#s3">Software parts</a></li><li><a href="#s4">Request path</a></li><li><a href="#s5">Data in pages</a></li>'
              '<li><a href="#s6">API</a></li><li><a href="#s7">Server functions</a></li><li><a href="#s8">Database</a></li>'
              '<li><a href="#s9">Status flows</a></li><li><a href="#s10">Matching</a></li><li><a href="#s11">Tools</a></li><li><a href="#s12">New feature</a></li>'
              '</ul></nav></header>')
 
     # 1 overview
-    H.append('<section aria-labelledby="s1">' + h2("01", "layers", "The big picture", "s1"))
-    H.append('<p class="intro">Four layers, top to bottom. The browser only talks to the Next.js app; the app only reaches data '
-             'through the server logic in <code>src/server/</code>.</p>')
+    H.append('<section aria-labelledby="s1">' + h2("01", "layers", "Overview", "s1"))
+    H.append('<p class="intro">The platform has four layers, shown from top to bottom. The browser only talks to the Next.js app. The app reaches the'
+             ' data only through the server logic, which checks every access. Its code is in <code>src/server/</code>.</p>')
     H.append(f'<figure><div class="scroll">{overview()}</div>'
-             '<figcaption>Steps 2–5 are the same for pages and API routes. The solid indigo box is where the platform decides what a guest, '
-             'a site or the administrator may do and see.</figcaption></figure>')
+             '<figcaption>Steps 2 to 5 are the same whether a whole page is opened or only data is fetched. The filled blue box decides what '
+             'guests, sites and the administrator may see and do.</figcaption></figure>')
     H.append('<div class="rules">'
-             '<div class="card"><span class="badge no">✕</span><p><b>The browser never touches the database.</b> '
-             'Data goes through <code>/api/*</code> or a DAL function.</p></div>'
-             '<div class="card"><span class="badge ok">✓</span><p><b>The backend decides visibility.</b> If a field is missing in the '
-             'response, that role may not see it – hiding it in the UI is no protection.</p></div>'
-             '<div class="card"><span class="badge zd">✓</span><p><b>One schema, two jobs.</b> A Zod schema validates the input '
-             'and gives the TypeScript type for frontend and backend.</p></div>'
-             '</div></section>')
+             '<div class="card"><span class="badge no">✕</span><p><b>The browser never accesses the database directly.</b> It asks the server, and the server checks every request '
+             'first.</p></div>'
+             '<div class="card"><span class="badge ok">✓</span><p><b>The server decides what is visible.</b> Information a user may not see is not sent at all. Just hiding it on the '
+             'page would be no protection.</p></div>'
+             '<div class="card"><span class="badge zd">✓</span><p><b>One schema, two jobs.</b> The same description (Zod schema) checks the input and tells the program code which '
+             'fields exist.</p></div></div>' + terms_section() + '</section>')
 
     # 2 features
     H.append('<section aria-labelledby="s2">' + h2("02", "grid", "Features and progress", "s2"))
-    H.append('<p class="intro">Every feature of the platform and how far each layer is built. Source: <code>docs/FEATURES.md</code>, '
-             '<code>docs/FRONTEND.md</code> and the code as of 2026-12-18. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
+    H.append('<p class="intro">The table lists all features. The columns show whether the parts a feature needs are finished: data storage, server '
+             'logic, API and page. Below the symbols are the names used in the code; numbers such as L2-001 refer to the '
+             'requirements list. Sources: <code>docs/FEATURES.md</code>, <code>docs/FRONTEND.md</code> and the code as of '
+             '2026-12-18.</p>')
     H.append(feature_section() + '</section>')
 
     # 3 components
-    H.append('<section aria-labelledby="s3">' + h2("03", "box", "Components in detail", "s3"))
-    H.append('<p class="intro">Each software part: what it does, where it lives, its functions and the rules it enforces. '
-             'Colours match the colour key at the top.</p>')
+    H.append('<section aria-labelledby="s3">' + h2("03", "box", "The software parts in detail", "s3"))
+    H.append('<p class="intro">The software consists of eight parts. For each one, this section shows what it does, where its files are, its most '
+             'important functions and the rules it follows. The colours match the colour key at the top.</p>')
     H.append(components_section() + '</section>')
 
     # 4 request
     H.append('<section aria-labelledby="s4">' + h2("04", "route", "One request, five stations", "s4"))
-    H.append('<p class="intro">The reference example is <code>src/app/api/offers/route.ts</code> – all five stations in a few lines. '
-             'Every endpoint follows the same order.</p>')
+    H.append('<p class="intro">What happens when someone extends the offer search to 25&nbsp;km? The request passes five stations, one after the '
+             'other. If a check fails, it ends there with an error message. All addresses of the API follow this order. In the code,'
+             ' <code>src/app/api/offers/route.ts</code> is a good example.</p>')
     H.append(f'<figure><div class="scroll">{request()}</div></figure>')
     H.append('<div class="roles">'
-             '<div class="card"><h3>Guest · no cookie</h3><p>Sees the public pages and the public projection only.</p>'
-             '<ul class="chips"><li>park areas</li><li>named sites</li><li>categories</li><li>simulated pathways</li></ul></div>'
-             '<div class="card"><h3>Site, pending or declined</h3><p>Sees and edits what is its own. Publishing, searching and contacting wait for the verification.</p>'
+             '<div class="card"><h3>Guest · not logged in</h3><p>Sees only the public pages and the public map.</p>'
+             '<ul class="chips"><li>industrial parks</li><li>named sites</li><li>categories</li><li>simulated routes</li></ul></div>'
+             '<div class="card"><h3>Site, pending or declined</h3><p>Sees only its own entries. It can publish, search and contact others once the administrator has approved it.</p>'
              '<ul class="chips"><li>own profile</li><li>own drafts</li><li>own offers</li></ul></div>'
              '<div class="card"><h3>Site, verified</h3><p>Publishes offers and requests, searches, contacts and responds to other sites.</p>'
              '<ul class="chips"><li>offers</li><li>requests</li><li>matches</li><li>distance</li><li>map</li><li>directory</li>'
              '<li class="plus">enquiries</li><li class="plus">responses</li><li class="plus">supplier contact, if shown</li></ul></div>'
-             '<div class="card"><h3>Administrator</h3><p>Verifies sites and maintains reference data. Reads listings, never acts as a site.</p>'
+             '<div class="card"><h3>Administrator</h3><p>Checks sites and maintains the reference data. Can read offers and requests but cannot trade.</p>'
              '<ul class="chips"><li>verification</li><li>reference data</li><li class="plus">addresses of sites</li></ul></div>'
              '</div></section>')
 
     # 3 ways
     H.append('<section aria-labelledby="s5">' + h2("05", "plug", "Getting data into a page", "s5"))
-    H.append('<p class="intro">Rule of thumb: reading (lists, details) → server component. Interactive (form, map, live filter) → '
-             'a small client component that calls the API.</p>')
+    H.append('<p class="intro">There are two ways to bring data into a page. Pages that only show something, such as lists and details, fetch it '
+             'directly on the server (A). Parts that react to input, such as forms and the map, run in the browser and use the API '
+             '(B).</p>')
     H.append('<div class="ways">'
-             '<div class="card"><p class="k">A · Server component (default)</p>'
+             '<div class="card"><p class="k">A · On the server (default)</p>'
              '<div class="mini"><span class="c-app">page.tsx</span><b><i>→</i><span class="c-auth">getViewer()</span></b><b><i>→</i><span class="c-dal">DAL function</span></b><b><i>→</i><span class="c-db">DB</span></b></div>'
-             '<p>Rendered on the server: no loading state, the login cookie is read automatically. Filters come from the URL.</p>'
+             '<p>The server fills the page with data before it sends it (server component). There is no waiting for data afterwards,'
+             ' and the login is recognised automatically. Filters are taken from the page address.</p>'
              + code('// src/app/(platform)/offers/page.tsx\nconst page = await platformPage("browse", "/offers");\nif (page.blocked) return page.blocked;\nconst result = await searchOffers(page.viewer, query);') +
              '</div>'
-             '<div class="card"><p class="k">B · Client component</p>'
+             '<div class="card"><p class="k">B · In the browser</p>'
              '<div class="mini"><span class="c-fe">"use client"</span><b><i>→</i><span class="c-app">fetch /api/…</span></b><b><i>→</i><span class="c-app">route</span></b><b><i>→</i><span class="c-dal">DAL</span></b></div>'
-             '<p>For interactive parts (forms, buttons). Login and sign-up use <code>authClient</code>, which calls <code>/api/auth/*</code>.</p>'
+             '<p>For forms and buttons (client component). They send data through the API and show the answer without reloading the '
+             'page. Login and registration use <code>authClient</code>, the interface to <code>/api/auth/*</code>.</p>'
              + code('"use client";\nconst result = await apiRequest(\n  "POST", "/api/my/offers", body);\nif (!result.ok) showProblems(\n  result.error.fields);') +
              '</div>'
              '<div class="card no"><p class="k">✕ Never</p>'
-             '<p><b>Import <code>@/server/db/*</code> in a page or component.</b> It skips login, validation and the access rules.</p>'
-             '<p>Server code inside a <code>"use client"</code> file fails the build – use <code>fetch</code> there.</p>'
+             '<p><b>Access the database directly from a page or component (<code>@/server/db/*</code>).</b> This would bypass login,'
+             ' input checks and access rules.</p>'
+             '<p>Files marked <code>"use client"</code> run in the browser. If they use server code, the build stops with an error. '
+             'Instead, they fetch data with <code>fetch</code>.</p>'
              '</div></div></section>')
 
     # 6 API
-    H.append('<section aria-labelledby="s6">' + h2("06", "api", "API by feature", "s6"))
-    H.append('<p class="intro">All endpoints grouped by feature, with who may call them, what goes in and what comes back. '
-             'Routes live in <code>src/app/api/</code>; login routes come from Better Auth through <code>/api/auth/[...all]</code>.</p>')
+    H.append('<section aria-labelledby="s6">' + h2("06", "api", "The API, sorted by feature", "s6"))
+    H.append('<p class="intro">This section is a reference for developers. Each row is one address with a defined task: who may use it, what is sent '
+             'and what comes back. <b>GET</b> reads data, <b>POST</b> creates something or triggers a step, <b>PUT</b> saves changes'
+             ' and <b>DELETE</b> deletes. The code is in <code>src/app/api/</code>; the login addresses come from the library Better'
+             ' Auth.</p>')
     H.append(api_section() + '</section>')
 
-    H.append('<section aria-labelledby="s7">' + h2("07", "fn", "Server functions you can use", "s7"))
-    H.append('<p class="intro">Import these with <code>@/server/…</code> or <code>@/lib/…</code>. Functions in <code>dal/</code> '
-             'are the only way to the data.</p>')
-    H.append('<div class="tw"><table class="fns"><thead><tr><th>Function</th><th>File</th><th>Returns · does</th><th>Used by</th></tr></thead><tbody>'
+    H.append('<section aria-labelledby="s7">' + h2("07", "fn", "Ready-made server functions", "s7"))
+    H.append('<p class="intro">These functions already exist and can be used in new pages and features. Developers import them with '
+             '<code>@/server/…</code> or <code>@/lib/…</code>. Data is read and changed only through the functions in '
+             '<code>dal/</code>.</p>')
+    H.append('<div class="tw"><table class="fns"><thead><tr><th>Function</th><th>File</th><th>What it does</th><th>Used by</th></tr></thead><tbody>'
              + "".join(f'<tr><td class="m">{fn_list(a)}</td><td>{wrap_path(b)}</td><td>{c}</td><td>{d}</td></tr>' for a, b, c, d in fns)
              + '</tbody></table></div></section>')
 
@@ -1478,66 +1561,70 @@ def page():
     k = kind_counts()
     total, auth = sum(k.values()), k.get("login", 0)
     H.append('<p class="intro">' + L(
-        f"{total - auth} platform tables plus {auth} login tables (2026-12-02: 39 → 30). Lists that belong to one record "
-        "(delivery options, attribute values, accepted types, forms and criteria, permitted units) are JSON columns on that row; "
-        "one table <code>history</code> keeps every saved state of offers, requests, exchanges, contracts and site checks. "
-        "A physical site (<code>sites</code>) is the centre of the data.",
-        f"{total - auth} Plattform-Tabellen plus {auth} Anmelde-Tabellen (2026-12-02: 39 → 30). Listen, die zu einem Datensatz "
-        "gehören (Lieferoptionen, Attributwerte, akzeptierte Typen, Formen und Kriterien, erlaubte Einheiten), sind JSON-Spalten "
-        "an dieser Zeile; eine Tabelle <code>history</code> hält jeden gespeicherten Stand von Angeboten, Gesuchen, Austauschen, "
-        "Verträgen und Standort-Prüfungen. Ein physischer Standort (<code>sites</code>) ist der Mittelpunkt der Daten.") + '</p>')
-    cards = [("main", "main records", "One table per thing the platform handles: site, offer, request, negotiation, contract, payment."),
-             ("history", "history tables", "Every change stays traceable (X-04). Rows are only added, so contracts and payments stay provable."),
-             ("ref", "reference tables", "Catalogue, units, parks and emission factors are data: a new material needs no new table."),
-             ("detail+link", "detail tables", "Kept apart from the main row on purpose: the photo of an offer is only loaded when it is shown."),
-             ("login", "login tables", "Required as they are by Better Auth, not designed by the project."),
-             ("demo", "demo table", "The five illustrative cases A–E, always simulated.")]
+        f"The database has {total} tables: {total - auth} for the platform and {auth} for the login. Most data belongs to a site "
+        "(<code>sites</code>), for example its offers and requests. Short lists such as delivery options are stored directly with "
+        "the entry. Earlier versions of offers, requests, exchanges, contracts and site checks are kept in the table "
+        "<code>history</code>.",
+        f"Die Datenbank hat {total} Tabellen: {total - auth} für die Plattform und {auth} für den Login. Die meisten Daten gehören zu "
+        "einem Standort (<code>sites</code>), zum Beispiel seine Angebote und Gesuche. Kurze Listen wie die Lieferoptionen stehen "
+        "direkt beim Eintrag. Frühere Fassungen von Angeboten, Gesuchen, Austauschen, Verträgen und Standortprüfungen bleiben in "
+        "der Tabelle <code>history</code> erhalten.") + '</p>')
+    cards = [("main", "main tables", "The actual content of the platform, e.g. sites, offers, requests, contracts and payments. Each has its own table."),
+             ("history", "history tables", "Record every change. Entries are only added, never overwritten, so contracts and payments can be traced later. (X-04)"),
+             ("ref", "reference tables", "Fixed lists to choose from: material catalogue, units, industrial parks and emission factors. New materials are simply added as entries."),
+             ("detail+link", "detail tables", "The photo of an offer. It is stored separately so that it is only loaded when it is shown."),
+             ("login", "login tables", "User accounts, passwords and logins. The login library Better Auth specifies their structure."),
+             ("demo", "demo table", "The five example cases A–E. They are always simulated.")]
     H.append('<div class="tkinds">' + "".join(
         f'<div class="kpi"><b>{sum(k.get(x, 0) for x in key.split("+"))}</b><span>{label}</span><p>{text}</p></div>'
         for key, label, text in cards if sum(k.get(x, 0) for x in key.split("+"))) + '</div>')
     H.append(f'<figure><div class="scroll">{tables_overview()}</div>'
-             '<figcaption><b>HISTORY</b> only ever gains rows · <b>LINK</b> allowed pairs between two tables · '
-             '<b>DETAIL</b> several values of one record · <b>REFERENCE</b> catalogue and lookup data, filled by '
-             '<code>npm run db:seed</code> · <b>DEMO</b> simulated example data · no tag: main record. '
-             'The list comes from the schema files on every build: <code>schema.ts</code> · <code>auth-schema.ts</code>.</figcaption></figure>')
+             '<figcaption>The label on the right shows the kind of table. <b>HISTORY</b>: records changes · <b>DETAIL</b>: additional data of an'
+             ' entry · <b>REFERENCE</b>: fixed lists to choose from, filled with <code>npm run db:seed</code> · <b>DEMO</b>: '
+             'simulated examples · no label: main content. The overview is created automatically from the files '
+             '<code>schema.ts</code> and <code>auth-schema.ts</code>.</figcaption></figure>')
     H.append('<div class="card tfewer"><h3>Could it be fewer tables?</h3>'
-             '<p>Hardly. One shared history table with a JSON column would replace all history tables, but it loses the foreign keys and '
-             'the typed columns – the database could check less, and contracts and payments could no longer be proven field by field. '
-             'Link tables cannot become array columns for the same reason. The only real candidate is <code>demo_cases</code>: '
-             'five fixed texts that could live in the code.</p></div>')
-    H.append('<h3 class="tsub">Main relationships</h3>')
-    H.append('<p class="intro">The material catalogue is data, so a new category needs no new table. The diagram shows the columns of the '
-             'tables that carry most of the relationships.</p>')
+             '<p>Hardly. The history tables for proposals and payments could be merged into the general one. But then the database '
+             'could check fewer details, and contracts and payments could no longer be traced detail by detail. Only one table could'
+             ' really be dropped, <code>demo_cases</code>: it holds five fixed texts that could also be in the program code.</p></div>')
+    H.append('<h3 class="tsub">How the tables are connected</h3>')
+    H.append('<p class="intro">Tables refer to each other: an offer, for example, stores the number of the site it belongs to. The arrows show these '
+             'references. Only the most important tables and columns are shown.</p>')
     H.append(f'<figure><div class="scroll">{database()}</div>'
-             '<figcaption><b>PK</b> primary key · <b>FK</b> foreign key, the arrow points to the table it references · '
-             '<b>UQ</b> unique. The schema lives in <code>src/server/db/schema.ts</code>; <code>npm run db:push</code> writes it to the database, '
-             '<code>npm run db:seed</code> fills the reference data.</figcaption></figure></section>')
+             '<figcaption><b>PK</b> (primary key): the unique number of an entry · <b>FK</b> (foreign key): a reference to an entry in another '
+             'table, shown by the arrow · <b>UQ</b> (unique): each value may occur only once. The structure of the tables is defined'
+             ' in <code>src/server/db/schema.ts</code>; <code>npm run db:migrate</code> transfers it to the database, <code>npm run '
+             'db:seed</code> fills in the reference data.</figcaption></figure></section>')
 
     # 7 status
     H.append('<section aria-labelledby="s9">' + h2("09", "flow", "Status flows", "s9"))
-    H.append('<p class="intro">Status values and allowed changes live once in <code>src/server/domain/status.ts</code>. '
-             'Database, API, tests and UI all use the same values; <code>canTransition()</code> checks every change.</p>')
+    H.append('<p class="intro">Offers, sites, negotiations and exchanges always have a status. The diagram shows which status can follow which. Other'
+             ' changes are not possible: the function <code>canTransition()</code> checks each one. All rules are in one file, '
+             '<code>src/server/domain/status.ts</code>.</p>')
     H.append(f'<figure><div class="scroll">{status()}</div>'
-             '<figcaption>Inner frame = final status. Closing an offer records no exchange. Requests follow the same offer flow; a closed request names fulfilled or withdrawn. Counterproposals keep a negotiation open; an expired proposal can no longer be accepted.</figcaption></figure></section>')
+             '<figcaption>A double frame marks a final status. Material requests follow the same steps as offers; on closing, “fulfilled” or '
+             '“withdrawn” is recorded. A closed offer does not mean that material was handed over. A negotiation stays open while '
+             'counterproposals are made. An expired proposal can no longer be accepted.</figcaption></figure></section>')
 
     # matching
-    H.append('<section aria-labelledby="s10">' + h2("10", "match", "Explained matching: four results, no score", "s10"))
-    H.append('<p class="intro"><code>evaluateMatch()</code> in <code>src/server/domain/matching.ts</code> compares one request with one offer, '
-             'criterion by criterion. Each criterion is met, failed, unknown or needs processing; the checks below run in this order and the first '
-             'that applies sets the result. Matches are not stored – an edit on either side changes the result at once.</p>')
+    H.append('<section aria-labelledby="s10">' + h2("10", "match", "Matching: does an offer fit a request?", "s10"))
+    H.append('<p class="intro">The platform compares a material request with an offer, one criterion at a time: material, quantity, period and so on.'
+             ' The result is not a score but one of four statements, checked in the order shown. The first one that applies counts. '
+             'Results are not stored, so a change to the offer or request takes effect immediately. The code is in '
+             '<code>src/server/domain/matching.ts</code>, function <code>evaluateMatch()</code>.</p>')
     H.append('<div class="rules four">'
-             '<div class="card"><span class="badge no">✕</span><p><b>Incompatible</b>A hard requirement failed. Lists only count these pairs.</p></div>'
-             '<div class="card"><span class="badge">2</span><p><b>Processing required</b>Nothing failed, but a step is needed – sorting, grinding or regranulation; the steps are named.</p></div>'
-             '<div class="card"><span class="badge">3</span><p><b>Conditional</b>Nothing failed, no step, but a criterion is unknown – e.g. weaker evidence or free text.</p></div>'
-             '<div class="card"><span class="badge ok">✓</span><p><b>Compatible on declared data</b>Every hard requirement is met by what both sites declared.</p></div>'
+             '<div class="card"><span class="badge no">✕</span><p><b>Incompatible</b>At least one requirement is not met. Lists only show how many such pairs there are.</p></div>'
+             '<div class="card"><span class="badge">2</span><p><b>Processing required</b>The material fits once it has been processed, e.g. sorted, ground or regranulated. The '
+             'necessary steps are named.</p></div>'
+             '<div class="card"><span class="badge">3</span><p><b>Conditional</b>Nothing speaks against it, but at least one detail is unclear, e.g. because evidence is missing.</p></div>'
+             '<div class="card"><span class="badge ok">✓</span><p><b>Compatible on declared data</b>All requirements are met according to the details given by both sites.</p></div>'
              '</div>')
     H.append('<div class="rules">'
-             '<div class="card"><span class="badge zd">H</span><p><b>Hard criteria</b>Category, material type, form, origin, quantity, timing, '
-             'evidence and sample, technical criteria marked required.</p></div>'
-             '<div class="card"><span class="badge zd">P</span><p><b>Preferences never change the result</b>Recurring supply, price ceiling and delivery '
-             'are shown next to it.</p></div>'
-             '<div class="card"><span class="badge zd">?</span><p><b>Unknown is never failed</b>Missing data or free text cannot prove a mismatch – '
-             'people review it.</p></div>'
+             '<div class="card"><span class="badge zd">H</span><p><b>Requirements must be met</b>Category, material type, form, origin, quantity, period, evidence and sample, and '
+             'technical details marked as required.</p></div>'
+             '<div class="card"><span class="badge zd">P</span><p><b>Preferences do not change the result</b>Regular supply, highest price and delivery are only shown alongside.</p></div>'
+             '<div class="card"><span class="badge zd">?</span><p><b>Unknown does not mean unsuitable</b>If details are missing, the platform does not rule out a match. People have to '
+             'check it.</p></div>'
              '</div></section>')
 
     # tools
@@ -1545,31 +1632,37 @@ def page():
     H.append('<div class="tw"><table><thead><tr><th>Tool</th><th>Job</th><th>Where</th></tr></thead><tbody>'
              + "".join(f'<tr><td><b>{a}</b></td><td>{b}</td><td class="m">{c}</td></tr>' for a, b, c in tools)
              + '</tbody></table></div>')
-    H.append('<div class="card os"><h3>Set up once – pick your system</h3>'
-             '<p>Steps 1–5 once per computer, in a terminal inside the project folder. Node.js ≥ 20.9 and PostgreSQL 17 are the only requirements.</p>'
+    H.append('<div class="setup"><h3>Setting up a computer</h3><p>These five steps are needed once per computer. Enter the commands in a terminal, in '
+             'the project folder. They install Node.js (at least 20.9) and the database PostgreSQL 17.</p>'
              '<div class="osgrid">' + "".join(os_block(*o) for o in SETUP_OS) + '</div>'
-             '<p class="oscheck"><b>Check:</b> <code>npm run dev</code>, then open <code>http://localhost:3000/api/health</code> → <code>{"ok":true,"db":"up"}</code>. '
-             'Login only works on <code>http://localhost:3000</code> (Better Auth checks <code>BETTER_AUTH_URL</code>).</p></div>')
+             '<p class="oscheck"><b>Check:</b> start the app with <code>npm run dev</code> and open this address in the browser: '
+             '<code>http://localhost:3000/api/health</code>. If everything works, it shows <code>{"ok":true,"db":"up"}</code>. Login'
+             ' only works at <code>http://localhost:3000</code>, because this address is set in <code>BETTER_AUTH_URL</code>.</p></div>')
     H.append('<div class="cmds" style="margin-top:16px">'
              '<div class="card"><h3>Every day</h3>' + code(
-                 "npm run dev  # http://localhost:3000\n# health check:\n# /api/health → {\"ok\":true,\"db\":\"up\"}") + '</div>'
+                 "# start the app\nnpm run dev\n# then open in the browser:\n# http://localhost:3000") + '</div>'
              '<div class="card"><h3>Database</h3>' + code(
-                 "# write the schema\nnpm run db:push\n# reference data (+ --demo for demo)\nnpm run db:seed -- --demo\n# browse the data\nnpm run db:studio") + '</div>'
+                 "# update the tables\nnpm run db:migrate\n# fill in reference and demo data\nnpm run db:seed -- --demo\n# view the data\nnpm run db:studio") + '</div>'
              '<div class="card"><h3>Before every commit</h3>' + code(
-                 "# TypeScript + Vitest\nnpm run check\n# production build\nnpm run build") + '</div>'
+                 "# check the code, run the tests\nnpm run check\n# create the finished app\nnpm run build") + '</div>'
              '</div></section>')
 
     # 9 new feature
     H.append('<section aria-labelledby="s12">' + h2("12", "plus", "Adding a feature", "s12"))
     H.append('<ol class="steps">'
-             '<li><b>Plan it</b><p>Row + short section in <code>docs/FEATURES.md</code>: what, data, logic, open points.</p></li>'
-             '<li><b>Rules + data</b><p>Has a status flow → add it to <code>status.ts</code> with a test. Needs tables → <code>schema.ts</code>, then <code>npm run db:push</code>.</p></li>'
-             '<li><b>Define the response type</b><p>Like <code>OfferCard</code> / <code>OfferDetail</code>: an allow-list built on the server. The frontend renders exactly that type.</p></li>'
-             '<li><b>Build the five stations</b><div class="mini"><span class="c-app">Route</span><b><i>→</i><span class="c-auth">Auth</span></b><b><i>→</i><span class="c-zod">Zod</span></b><b><i>→</i><span class="c-dal">DAL</span></b><b><i>→</i><span class="c-db">Drizzle</span></b></div><p>Then add the endpoint to <code>docs/FRONTEND.md</code>.</p></li>'
+             '<li><b>Plan</b><p>Describe the feature briefly in <code>docs/FEATURES.md</code>: what it does, which data it needs, which '
+             'rules apply and what is still open.</p></li>'
+             '<li><b>Define rules and data</b><p>Add new status values to <code>status.ts</code>, with a test. Add new tables to '
+             '<code>schema.ts</code>, then transfer them to the database with <code>npm run db:generate</code> and <code>npm run '
+             'db:migrate</code>.</p></li>'
+             '<li><b>Define what is visible</b><p>Specify on the server which details a page receives. Examples are '
+             '<code>OfferCard</code> and <code>OfferDetail</code>. The page shows exactly these details.</p></li>'
+             '<li><b>Build the five stations</b><div class="mini"><span class="c-app">Route</span><b><i>→</i><span class="c-auth">Auth</span></b><b><i>→</i><span class="c-zod">Zod</span></b><b><i>→</i><span class="c-dal">DAL</span></b><b><i>→</i><span class="c-db">Drizzle</span></b></div><p>Then add the new address to the list in <code>docs/FRONTEND.md</code>.</p></li>'
              '</ol>')
     H.append('</section>')
     H.append('<footer><p>Sources: <code>README.md</code>, <code>docs/FRONTEND.md</code>, <code>docs/FEATURES.md</code> and the code in '
-             '<code>src/</code> as of 2026-12-18. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
+             '<code>src/</code> as of 2026-12-18. The platform is a prototype and contains only fictional demo data. This page must be updated '
+             'whenever the code changes.</p></footer>')
     H.append('</main><script>(function(){var r=document.documentElement,b=document.querySelectorAll("[data-theme-set]");'
              'function s(t){if(t==="dark")r.dataset.theme="dark";else delete r.dataset.theme;'
              'b.forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.themeSet===t))});'
