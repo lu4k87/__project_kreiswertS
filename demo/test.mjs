@@ -188,6 +188,11 @@ try {
   await step("demo dialog opens the manual login form", async () => {
     await open("/login");
     await page.getByRole("button", { name: /^(Open demo logins|Demo-Zugänge öffnen)$/ }).click();
+    // every site row shows its own offers and requests (seed: Werk A has 2 + 2, Standort B 0 + 1); the administrator has none
+    const rowText = async (login) => (await page.locator("dialog[open] li button", { hasText: login }).first().innerText()).replace(/\s+/g, " ");
+    check(/ 2 (offers|Angebote) 2 (requests|Gesuche)$/.test(await rowText("site_a")), `site_a without its listing counts: ${await rowText("site_a")}`);
+    check(/ 0 (offers|Angebote) 1 (request|Gesuch)$/.test(await rowText("site_b")), `site_b without its listing counts: ${await rowText("site_b")}`);
+    check(!/\d/.test(await rowText("admin")), `the administrator shows a count: ${await rowText("admin")}`);
     await page.locator("dialog[open]").getByRole("button", { name: /^(or with login data|oder mit Zugangsdaten)$/i }).click();
     check(!(await page.locator("dialog[open]").count()), "demo dialog is still open");
     check(await page.locator("#identifier").evaluate((input) => document.activeElement === input), "manual login field is not focused");

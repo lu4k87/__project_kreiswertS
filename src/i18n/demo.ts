@@ -41,6 +41,8 @@ const en = {
     admin: "Administrator",
     states: { verified: "verified", pending: "verification pending", admin: "administration" },
     loggingIn: "Logging in …",
+    /** [one, several] – after the number of own offers and requests of a site */
+    counts: { offers: ["offer", "offers"], requests: ["request", "requests"] },
     more: "Show 7 more sites",
     fewer: "Hide the other sites",
     or: "or with login data",
@@ -103,6 +105,7 @@ const de: typeof en = {
     admin: "Administrator",
     states: { verified: "verifiziert", pending: "Prüfung offen", admin: "Verwaltung" },
     loggingIn: "Melde an …",
+    counts: { offers: ["Angebot", "Angebote"], requests: ["Gesuch", "Gesuche"] },
     more: "Weitere 7 Standorte zeigen",
     fewer: "Weitere Standorte ausblenden",
     or: "oder mit Zugangsdaten",

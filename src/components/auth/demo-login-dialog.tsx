@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import type { Locale } from "@/i18n/messages";
 import { demoMessages } from "@/i18n/demo";
+import type { DemoLoginCounts } from "@/lib/demo";
 import { DemoLogins } from "./demo-logins";
 import { ArrowRightIcon } from "@/components/ui/icons";
 
@@ -10,10 +11,12 @@ export function DemoLoginDialog({
   locale,
   next,
   label,
+  counts,
 }: {
   locale: Locale;
   next: string;
   label: string;
+  counts: DemoLoginCounts;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeLabel = locale === "de" ? "Schließen" : "Close";
@@ -32,7 +35,7 @@ export function DemoLoginDialog({
       <dialog
         ref={dialog}
         aria-labelledby="demo-login-dialog-heading"
-        className="light-island m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[620px] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-ink shadow-[0_24px_80px_rgb(20_35_28/0.35)] backdrop:bg-[#17221d]/55"
+        className="light-island m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[680px] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-ink shadow-[0_24px_80px_rgb(20_35_28/0.35)] backdrop:bg-[#17221d]/55"
         onClick={(event) => {
           if (event.target === event.currentTarget) dialog.current?.close();
         }}
@@ -50,7 +53,7 @@ export function DemoLoginDialog({
           </button>
         </div>
         <div className="px-5 py-5 sm:px-7 sm:pb-7">
-          <DemoLogins locale={locale} next={next} onManualLogin={() => {
+          <DemoLogins locale={locale} next={next} counts={counts} onManualLogin={() => {
             dialog.current?.close();
             document.getElementById("identifier")?.focus();
           }} />

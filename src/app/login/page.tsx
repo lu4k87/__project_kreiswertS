@@ -12,8 +12,9 @@ import { ROUTES, safeNextPath } from "@/components/layout/links";
 import { AuthBrandCard } from "@/components/auth/auth-brand-card";
 import { LoginForm } from "@/components/auth/login-form";
 import { DemoLoginDialog } from "@/components/auth/demo-login-dialog";
-import { DEMO_STATIC } from "@/lib/demo";
+import { DEMO_LOGINS, DEMO_STATIC } from "@/lib/demo";
 import { devDemoPasswords } from "@/server/dev-demo";
+import { getListingCountsByLogin } from "@/server/dal/stats";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 
 type Props = { searchParams: Promise<{ next?: string | string[] }> };
@@ -24,6 +25,8 @@ export default async function LoginPage({ searchParams }: Props) {
   if (viewer.role !== "guest") redirect(next);
   const locale = await getLocale();
   const t = messages[locale];
+  // Static demo and local development offer one-click demo accounts in a dedicated dialog.
+  const demoCounts = DEMO_STATIC || devDemoPasswords() ? await getListingCountsByLogin(DEMO_LOGINS.map((entry) => entry.login)) : null;
 
   return (
     <>
@@ -41,10 +44,7 @@ export default async function LoginPage({ searchParams }: Props) {
             {t.login.heading}
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed text-muted">{t.login.intro}</p>
-          {/* Static demo and local development offer one-click demo accounts in a dedicated dialog. */}
-          {(DEMO_STATIC || devDemoPasswords()) && (
-            <DemoLoginDialog locale={locale} next={next} label={t.login.demoLogins} />
-          )}
+          {demoCounts && <DemoLoginDialog locale={locale} next={next} label={t.login.demoLogins} counts={demoCounts} />}
           <LoginForm t={t.login} locale={locale} next={next} />
         </section>
       </main>

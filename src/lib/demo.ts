@@ -40,6 +40,9 @@ export const DEMO_LOGINS = [
 
 export type DemoLogin = (typeof DEMO_LOGINS)[number];
 
+/** Offers and requests of the site behind a login (src/server/dal/stats.ts); no entry for a login without a site. */
+export type DemoLoginCounts = Partial<Record<string, { offers: number; requests: number }>>;
+
 /** Mark in the square of a demo login: the letter of "Werk A", otherwise the initials ("Campus Kleve" → "CK"). */
 export function demoMark(name: string): string {
   const last = name.trim().split(/\s+/).at(-1) ?? "";

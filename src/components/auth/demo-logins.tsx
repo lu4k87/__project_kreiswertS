@@ -9,7 +9,7 @@ import { authClient } from "@/lib/auth-client";
 import { authErrorText, type AuthError } from "@/lib/auth-errors";
 import type { Locale } from "@/i18n/messages";
 import { demoMessages } from "@/i18n/demo";
-import { DEMO, DEMO_LOGINS, DEMO_STATIC, demoMark, type DemoLogin } from "@/lib/demo";
+import { DEMO, DEMO_LOGINS, DEMO_STATIC, demoMark, type DemoLogin, type DemoLoginCounts } from "@/lib/demo";
 import { Badge } from "@/components/ui/elements";
 import { ShieldCheckIcon } from "@/components/ui/icons";
 
@@ -31,8 +31,8 @@ async function devLogIn(login: DemoLogin["login"]): Promise<{ error: AuthError }
   }
 }
 
-/** `next`: path inside the app to open after login (already checked by the page). */
-export function DemoLogins({ locale, next, onManualLogin }: { locale: Locale; next: string; onManualLogin: () => void }) {
+/** `next`: path inside the app to open after login (already checked by the page); `counts`: listings per login. */
+export function DemoLogins({ locale, next, counts, onManualLogin }: { locale: Locale; next: string; counts: DemoLoginCounts; onManualLogin: () => void }) {
   const t = demoMessages[locale].logins;
   const router = useRouter();
   const [busy, setBusy] = useState<DemoLogin["login"] | null>(null);
@@ -59,13 +59,14 @@ export function DemoLogins({ locale, next, onManualLogin }: { locale: Locale; ne
 
   const row = (entry: DemoLogin) => {
     const name = entry.name ?? t.admin;
+    const listings = counts[entry.login];
     return (
       <li key={entry.login}>
         <button
           type="button"
           onClick={() => logIn(entry)}
           disabled={busy !== null}
-          className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left hover:bg-canvas disabled:opacity-60"
+          className="grid w-full grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left hover:bg-canvas disabled:opacity-60 sm:grid-cols-[2.5rem_minmax(0,1fr)_auto]"
         >
           <span aria-hidden="true" className="row-span-2 grid size-10 place-items-center rounded-lg bg-mint text-base leading-none font-semibold">
             {entry.state === "admin" ? <ShieldCheckIcon size={20} /> : demoMark(name)}
@@ -77,6 +78,21 @@ export function DemoLogins({ locale, next, onManualLogin }: { locale: Locale; ne
             <Badge tone={TONE[entry.state]}>{busy === entry.login ? t.loggingIn : t.states[entry.state]}</Badge>
           </span>
           <span className="text-sm">{t.uses[entry.login]}</span>
+          {/* Offers and requests of the site (user choice 2026-12-19, variant Zahl:C): an own column of figures from
+              `sm`, so that the sites compare at a glance; a line under the purpose on narrow screens. A login
+              without a site (administrator) keeps the column empty – its badge lines up with the others. */}
+          {listings ? (
+            <span className="col-start-2 flex gap-x-4 text-sm sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:grid sm:grid-cols-[4.5rem_4.5rem] sm:items-center sm:gap-0 sm:self-stretch sm:border-l sm:border-line sm:pl-2 sm:text-center">
+              {(["offers", "requests"] as const).map((kind) => (
+                <span key={kind} className="flex items-baseline gap-1.5 sm:grid sm:gap-0.5">
+                  <span className={`tabular-nums sm:text-[1.375rem] sm:leading-none ${listings[kind] ? "font-semibold" : ""}`}>{listings[kind]}</span>
+                  <span>{t.counts[kind][listings[kind] === 1 ? 0 : 1]}</span>
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span aria-hidden="true" className="hidden sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:block sm:w-[calc(9rem+9px)]" />
+          )}
         </button>
       </li>
     );
