@@ -874,6 +874,32 @@ async function listMaps(browser) {
     }
     await ctx.close();
   }
+  // User 2026-12-19: another radius in the filter left the circle on the map as it was until "Apply", which sits below
+  // the fold of the filter panel. The radius applies at once now and the view moves to its circle.
+  const ctx = await context(browser, { user: "site_b", width: 1440 });
+  const page = await open(ctx, "/offers?scope=park", errors);
+  await page.locator("button.maplibregl-marker").first().waitFor({ timeout: 20_000 });
+  /** Kilometres the map shows from top to bottom, read from its scale bar. */
+  const shownKm = () => page.evaluate(() => {
+    const scale = document.querySelector(".maplibregl-ctrl-scale");
+    const [, figure, unit] = scale.textContent.match(/([\d.,]+)\s*(\S+)/);
+    const km = (Number(figure.replace(",", ".")) * (unit === "m" ? 0.001 : 1)) / scale.getBoundingClientRect().width;
+    return Math.round(km * document.querySelector(".maplibregl-map").getBoundingClientRect().height);
+  });
+  for (const km of [10, 50]) {
+    await page.locator("#radiusKm").selectOption(String(km));
+    const applied = await page.waitForURL(new RegExp(`scope=radius.*radiusKm=${km}\\b`), { timeout: 10_000 }).then(() => true, () => false);
+    await page.waitForTimeout(1500); // the view moves to the circle
+    const filter = await page.evaluate(() => ({ radius: document.getElementById("radiusKm").value, scope: document.getElementById("scope-radius").checked, focus: document.activeElement?.id }));
+    check(`radius ${km} km applies without "Apply": address, search area and the focus stays on the field`, applied && filter.radius === String(km) && filter.scope && filter.focus === "radiusKm", JSON.stringify(filter));
+    const shown = await shownKm();
+    check(`radius ${km} km: the map shows the whole circle and little more`, shown >= 2 * km && shown <= 5 * km, `${shown} km from top to bottom`);
+  }
+  // User 2026-12-19: sites outside the home district were translucent, so the park area shone through marker and
+  // name tag and seemed to cover them.
+  const receding = await page.evaluate(() => [...document.querySelectorAll("button.maplibregl-marker")].filter((button) => /außerhalb|outside/.test(button.getAttribute("aria-label") ?? "")).map((button) => [...button.querySelectorAll("span")].map((part) => getComputedStyle(part).opacity).join()));
+  check("sites outside the home district are drawn opaque", receding.length > 0 && receding.every((opacity) => /^1(,1)?$/.test(opacity)), JSON.stringify(receding));
+  await ctx.close();
   check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
 }
 

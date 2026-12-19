@@ -8,6 +8,7 @@ import { nameOf, type Catalogue } from "@/server/domain/catalogue";
 import { FREQUENCIES, ORIGINS, RADIUS_STEPS_KM } from "@/server/domain/listing";
 import { MAX_SEARCH_TERM, type OfferSearchQuery } from "@/server/validation/offers";
 import { DEMO } from "@/lib/demo";
+import { ApplyOnChange } from "@/components/ui/apply-on-change";
 import { buttonPrimary, linkClass } from "@/components/ui/elements";
 import { Choice, Field, Select, TextInput } from "@/components/ui/form";
 import { SearchIcon } from "@/components/ui/icons";
@@ -113,6 +114,8 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
                   </option>
                 ))}
               </Select>
+              {/* the circle on the map follows the chosen kilometres at once, results included */}
+              <ApplyOnChange action={action} field="radiusKm" sets="scope=radius" />
             </Field>
           </div>
         </>,

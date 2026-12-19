@@ -107,6 +107,10 @@ const OUTSIDE_OPACITY = 0.55;
 /** Name tags of the sites; text from the database → set as textContent. */
 const TAG_CLASS =
   "absolute top-1/2 left-full ml-1.5 max-w-[13rem] -translate-y-1/2 truncate rounded-lg bg-white px-2 py-1 text-[13px] leading-tight font-semibold whitespace-nowrap text-[#1d3127] shadow-[0_0_0_1px_rgb(29_49_39/0.14),0_2px_6px_rgb(0_0_0/0.18)]";
+/** A site outside the home district recedes: a white veil over fill and border (behind the number, which turns ink),
+ * its name tag in regular weight. Opaque on purpose – at 45 % opacity the park area and the place names of the base
+ * map shone through marker and tag, which looked as if the park covered them (user, 2026-12-19). */
+const OUTSIDE_MARKER = "isolate text-[#1d3127]! before:absolute before:-inset-0.5 before:-z-10 before:rounded-[inherit] before:bg-white/55";
 /** The card style of the level bar and its back button: white on the light map, ink text. */
 const LEVEL_CARD = "rounded-xl bg-white text-[#1d3127] shadow-[0_0_0_1px_rgb(29_49_39/0.14),0_2px_8px_rgb(0_0_0/0.16)]";
 
@@ -317,6 +321,10 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
 
   // The view to fit: parks with their areas and all markers. Fitted again only when this set changes.
   const viewKey = JSON.stringify(boundsOf([...parks, ...markers]));
+  // The search radius as a view: fitted when another radius is chosen (effect 2), so the circle is seen whole.
+  const radiusKey = radius ? JSON.stringify(boundsOf([{ ...radius, radiusM: radius.km * 1000 }])) : "";
+  /** The radius of the last fit; null before the first one. */
+  const fittedRadius = useRef<string | null>(null);
 
   // 1. Create the map once; MapLibre needs the browser (WebGL), so it is loaded only here.
   useEffect(() => {
@@ -424,13 +432,19 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 2. Fit the view when the set of places changes (another search), not on every selection.
+  // 2. Fit the view when the set of places changes (another search), not on every selection. Another search radius
+  // moves the view to its circle instead (user, 2026-12-19: 10 km chosen and nothing on the map showed it – the
+  // circle may lie outside a view fitted to the places, or fill a corner of it). The first view shows the places.
   useEffect(() => {
     const map = mapRef.current;
-    const bounds = JSON.parse(viewKey) as [Position, Position] | null;
-    if (state !== "ready" || !map || !bounds) return;
-    map.fitBounds(bounds, { padding: viewPadding(region !== null), maxZoom: 14, duration: 0 });
-  }, [state, viewKey, region]);
+    if (state !== "ready" || !map) return;
+    const circle = fittedRadius.current !== null && fittedRadius.current !== radiusKey && radiusKey ? (JSON.parse(radiusKey) as [Position, Position]) : null;
+    fittedRadius.current = radiusKey;
+    const bounds = circle ?? (JSON.parse(viewKey) as [Position, Position] | null);
+    if (!bounds) return;
+    const duration = circle && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 600 : 0;
+    map.fitBounds(bounds, { padding: viewPadding(region !== null), maxZoom: 14, duration });
+  }, [state, viewKey, radiusKey, region]);
 
   // 3. Draw parks, radius, pathways and markers.
   useEffect(() => {
@@ -555,11 +569,11 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
         `${entry.label}: ${entry.title}${entry.subtitle ? ` – ${entry.subtitle}` : ""}${outside ? ` (${t.ui.outside})` : ""}`,
       );
       // Sites outside the home district stay reachable but recede.
-      if (outside) visual.classList.add("opacity-45");
+      if (outside) visual.classList.add(...OUTSIDE_MARKER.split(" "));
       // Name tag next to sites with offers or requests (Karte:C); part of the button, so a click on it opens the popup.
       if (region && entry.kind !== "plain") {
         const tag = document.createElement("span");
-        tag.className = `${TAG_CLASS}${outside ? " opacity-45" : ""}`;
+        tag.className = `${TAG_CLASS}${outside ? " font-normal!" : ""}`;
         tag.setAttribute("aria-hidden", "true"); // the button label names the site already
         tag.textContent = entry.title;
         element.append(tag);
