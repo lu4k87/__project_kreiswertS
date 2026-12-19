@@ -80,7 +80,7 @@ Not included: passwords or keys (there are none in the files), the version histo
 
 **Start:** [README “Run locally”](README.md#run-locally) – Node.js 24 and PostgreSQL 17, about five commands. Server: [operations guide](docs/OPERATIONS.md).
 
-**Stack:** TypeScript, Next.js 16, React 19, Tailwind CSS 4, Better Auth, Zod, Drizzle ORM, PostgreSQL 17. One project holds pages and API: 42 pages, 69 API routes, 26 tables plus 4 for the login.
+**Stack:** TypeScript, Next.js 16, React 19, Tailwind CSS 4, Better Auth, Zod, Drizzle ORM, PostgreSQL 17. One project holds pages and API: 42 pages, 72 API routes, 27 tables plus 4 for the login.
 
 **How a request runs:** route (`src/app/api/`) → who is asking (`viewer.ts`) → valid input (`validation/`) → allowed (`dal/`, `access.ts`) → database. Business rules are pure functions in `src/server/domain/` with tests next to them. Read `src/app/api/offers/route.ts` first.
 
