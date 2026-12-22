@@ -1,10 +1,13 @@
 import "server-only";
-import { and, desc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { AccessError, RuleError, requireSite, requireVerifiedSite, type Viewer } from "../access";
 import { db } from "../db/client";
 import { listingInterests, offers, requests, sites } from "../db/schema";
+import { effectiveOfferStatus, type OfferStatus } from "../domain/status";
 import type { InterestInput } from "../validation/interests";
-import { siteNamesOf } from "./negotiations";
+import { requireVerifiedParty, siteNamesOf } from "./negotiations";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const MAX_PER_DAY = 30;
 
@@ -16,11 +19,12 @@ export async function createInterest(viewer: Viewer, input: InterestInput) {
       .where(and(eq(listingInterests.fromSiteId, site.id), gt(listingInterests.createdAt, new Date(Date.now() - 86400000))));
     if (count >= MAX_PER_DAY) throw new AccessError("RATE_LIMITED");
     const now = new Date();
+    // shared lock: the listing is neither closed nor given another unit while the interest is written
     const target = input.targetKind === "offer"
       ? (await tx.select({ siteId: offers.siteId, categoryId: offers.categoryId, unitKey: offers.unitKey }).from(offers).innerJoin(sites, eq(offers.siteId, sites.id))
-        .where(and(eq(offers.id, input.offerId!), eq(offers.status, "active"), gt(offers.expiresAt, now), eq(sites.verificationStatus, "verified"))))[0]
+        .where(and(eq(offers.id, input.offerId!), eq(offers.status, "active"), gt(offers.expiresAt, now), eq(sites.verificationStatus, "verified"))).for("share", { of: offers }))[0]
       : (await tx.select({ siteId: requests.siteId, categoryId: requests.categoryId, unitKey: requests.unitKey }).from(requests).innerJoin(sites, eq(requests.siteId, sites.id))
-        .where(and(eq(requests.id, input.requestId!), eq(requests.status, "active"), gt(requests.expiresAt, now), eq(sites.verificationStatus, "verified"))))[0];
+        .where(and(eq(requests.id, input.requestId!), eq(requests.status, "active"), gt(requests.expiresAt, now), eq(sites.verificationStatus, "verified"))).for("share", { of: requests }))[0];
     if (!target || target.siteId === site.id) throw new AccessError("NOT_FOUND");
     if (input.targetKind === "offer" && input.requestId !== null) {
       const [own] = await tx.select({ id: requests.id, categoryId: requests.categoryId }).from(requests).where(and(eq(requests.id, input.requestId), eq(requests.siteId, site.id), eq(requests.status, "active"), gt(requests.expiresAt, now)));
@@ -42,6 +46,18 @@ export async function createInterest(viewer: Viewer, input: InterestInput) {
   });
 }
 
+/**
+ * The quantities of open and accepted interests count in the unit of their listing. Called by the update of a listing,
+ * after its row was changed (and so locked): another unit is refused while such an interest exists.
+ */
+export async function requireInterestUnit(tx: Tx, kind: "offer" | "request", listingId: number, unitKey: string | null): Promise<void> {
+  const [other] = await tx.select({ id: listingInterests.id }).from(listingInterests).where(and(
+    eq(listingInterests.targetKind, kind), eq(kind === "offer" ? listingInterests.offerId : listingInterests.requestId, listingId),
+    inArray(listingInterests.status, ["pending", "accepted"]), unitKey === null ? undefined : ne(listingInterests.unitKey, unitKey),
+  )).limit(1);
+  if (other) throw new RuleError([{ field: "unitKey", code: "UNIT_IN_USE" }]);
+}
+
 export async function decideInterest(viewer: Viewer, id: number, decision: "accepted" | "declined") {
   const { site } = requireVerifiedSite(viewer);
   return db.transaction(async (tx) => {
@@ -51,13 +67,16 @@ export async function decideInterest(viewer: Viewer, id: number, decision: "acce
     if (decision === "accepted") {
       // lock the listing so two accepts at the same time cannot give away more than its quantity
       const listing = interest.targetKind === "offer"
-        ? (await tx.select({ quantity: offers.quantity }).from(offers).where(eq(offers.id, interest.offerId!)).for("update"))[0]
-        : (await tx.select({ quantity: requests.quantity }).from(requests).where(eq(requests.id, interest.requestId!)).for("update"))[0];
+        ? (await tx.select({ quantity: offers.quantity, status: offers.status, expiresAt: offers.expiresAt }).from(offers).where(eq(offers.id, interest.offerId!)).for("update"))[0]
+        : (await tx.select({ quantity: requests.quantity, status: requests.status, expiresAt: requests.expiresAt }).from(requests).where(eq(requests.id, interest.requestId!)).for("update"))[0];
+      // like a proposal: nothing is accepted for a listing that is no longer open, or from a site that is gone
+      if (!listing || effectiveOfferStatus(listing.status as OfferStatus, listing.expiresAt) !== "active") throw new AccessError("CONFLICT", { reason: interest.targetKind === "offer" ? "UNAVAILABLE" : "REQUEST_UNAVAILABLE" });
+      await requireVerifiedParty(tx, interest.fromSiteId);
       const [{ taken }] = await tx.select({ taken: sql<string>`coalesce(sum(${listingInterests.quantity}), 0)` }).from(listingInterests).where(and(
         eq(listingInterests.status, "accepted"), eq(listingInterests.targetKind, interest.targetKind),
         interest.targetKind === "offer" ? eq(listingInterests.offerId, interest.offerId!) : eq(listingInterests.requestId, interest.requestId!),
       ));
-      if (listing?.quantity != null && Number(taken) + Number(interest.quantity) > Number(listing.quantity) + 1e-9) throw new AccessError("CONFLICT", { reason: "EXCEEDS_REMAINING" });
+      if (listing.quantity != null && Number(taken) + Number(interest.quantity) > Number(listing.quantity) + 1e-9) throw new AccessError("CONFLICT", { reason: "EXCEEDS_REMAINING" });
     }
     const now = new Date();
     await tx.update(listingInterests).set({ status: decision, decidedAt: now, senderReadAt: null, receiverReadAt: now }).where(eq(listingInterests.id, id));

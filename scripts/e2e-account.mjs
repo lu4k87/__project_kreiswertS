@@ -217,6 +217,19 @@ try {
   check("… login, site and company are deleted", (await one("select (select count(*) from auth_users where username = 'neu_eins')::int + (select count(*) from sites where id = $1)::int + (select count(*) from companies where name = 'Firma neu_eins')::int as n", [siteId])).n === 0);
   check("… the session is over", (await fresh.request("GET", "/api/my/site")).status === 401);
 
+  // an interest sent to another site refers to the own site and must not block the closing
+  const buyer = await newMember("kaeufer");
+  const buyerSite = (await buyer.request("POST", "/api/registration/site", SITE)).json?.siteId;
+  await db.query("update sites set verification_status = 'verified' where id = $1", [buyerSite]);
+  const wanted = await one("select o.id, o.unit_key as unit from offers o join sites s on s.id = o.site_id where o.status = 'active' and o.expires_at > now() and s.verification_status = 'verified' limit 1");
+  answer = await buyer.request("POST", "/api/my/interests", { targetKind: "offer", offerId: wanted.id, requestId: null, quantity: 1, unitKey: wanted.unit, priceAmount: null });
+  check("the new site sends an interest", answer.status === 200, answer.text);
+  answer = await buyer.request("GET", "/api/my/account/export");
+  check("… which is part of the export", answer.json?.interests?.length === 1 && answer.json.interests[0].offerId === Number(wanted.id) && !/"\w+UserId":/.test(answer.text), answer.text.slice(0, 200));
+  answer = await close(buyer);
+  check("a sent interest does not block the closing", answer.status === 200 && answer.json?.recordsKept === false, answer.text);
+  check("… and goes with the site", (await one("select count(*)::int as n from listing_interests where from_site_id = $1", [buyerSite])).n === 0);
+
   const guesser = await newMember("rater");
   const guesses = [];
   for (let i = 0; i < 6; i += 1) guesses.push((await close(guesser, `Falsch-Passwort-${i}`)).status);
@@ -254,6 +267,11 @@ try {
   const exchange = (await partner.request("POST", `/api/my/negotiations/${busy.deal}/exchange`, { plannedDate: new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10), planNote: "" })).json;
   answer = await partner.request("POST", `/api/my/exchanges/${exchange?.id}/cancel`, { expectedRevision: 1, reason: "Standort schließt" });
   check("… until the exchange is planned and cancelled", answer.status === 200, answer.text);
+  await db.query(
+    `insert into listing_interests (target_kind, offer_id, from_site_id, to_site_id, sender_user_id, quantity, unit_key)
+     select 'offer', id, $1, site_id, 'e2e', 1, unit_key from offers where site_id = $2 and unit_key is not null limit 1`,
+    [busy.id, busy.other],
+  );
   answer = await close(partner, DEMO_PASSWORD);
   check("with negotiations the records stay", answer.status === 200 && answer.json?.recordsKept === true, answer.text);
   const closed = await one("select * from sites where id = $1", [busy.id]);
@@ -263,10 +281,11 @@ try {
        + (select count(*) from negotiations where status = 'open' and $1 in (offerer_site_id, requester_site_id))::int
        + (select count(*) from offer_photos p join offers o on o.id = p.offer_id where o.site_id = $1)::int + (select count(*) from auth_users where username = $2)::int
        + (select count(*) from assessments where site_id = $1)::int
+       + (select count(*) from listing_interests where status = 'pending' and $1 in (from_site_id, to_site_id))::int
        + (select count(*) from offers o where o.site_id = $1 and not exists (select 1 from negotiations n where n.offer_id = o.id))::int as n`,
     [busy.id, busy.username],
   );
-  check("… no open or unused listing, open negotiation, photo, calculation or login is left", left.n === 0, `${left.n}`);
+  check("… no open or unused listing, open negotiation or interest, photo, calculation or login is left", left.n === 0, `${left.n}`);
   check("… the other site still reads the negotiation", (await other.request("GET", `/api/my/negotiations/${busy.deal}`)).status === 200);
   answer = await other.request("POST", `/api/my/negotiations/${busy.deal}/contract`);
   check("… but can agree nothing new with it", answer.status === 409 && answer.json?.reason === "PARTY_UNAVAILABLE", answer.text);
@@ -282,6 +301,21 @@ try {
   }
   answer = await new Client().request("GET", "/does-not-exist");
   check("an unknown address shows the own 404 page", answer.status === 404 && answer.text.includes("Seite nicht gefunden"), `${answer.status}`);
+
+  section("Replacing the demo data (last: every demo record goes)");
+  const real = await newMember("echt");
+  const realSite = (await real.request("POST", "/api/registration/site", SITE)).json?.siteId;
+  // a demo site is interested in a listing of a real one: the interest goes, the listing stays
+  const listing = await one("update offers set site_id = $1 where id = (select id from offers where status = 'active' and unit_key is not null order by id desc limit 1) returning id, unit_key as unit", [realSite]);
+  await db.query("insert into listing_interests (target_kind, offer_id, from_site_id, to_site_id, sender_user_id, quantity, unit_key) values ('offer', $1, (select id from sites where provenance = 'synthetic' limit 1), $2, 'e2e', 1, $3)", [listing.id, realSite, listing.unit]);
+  let replaced = "";
+  try {
+    execFileSync(process.execPath, ["scripts/seed.mjs", "--reset-demo"], { env: process.env, stdio: "pipe" });
+  } catch (error) {
+    replaced = String(error.stderr);
+  }
+  check("--reset-demo works although a demo site is interested in a real listing", replaced === "", replaced.slice(0, 300));
+  check("… and leaves the real site its listing", (await one("select count(*)::int as n from offers where site_id = $1", [realSite])).n === 1);
 } finally {
   await db.end();
   smtp.close();

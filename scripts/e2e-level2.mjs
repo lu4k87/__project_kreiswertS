@@ -287,6 +287,22 @@ async function main() {
   const supply = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: sheetOffer.id, quantity: 10, unitKey: "kg", priceAmount: 0 });
   check("a supplier can offer a quantity free of charge", supply.status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.priceAmount === 0));
   check("the requester can decline and the supplier sees the decision", (await c.post(`/api/my/interests/${supply.json.id}/decision`, { decision: "declined" })).status === 200 && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.status === "declined" && !item.read));
+  {
+    // the unit of a listing is the unit of its interests: t instead of kg would turn 10 kg into 10 t
+    const listing = await c.post("/api/my/requests", { ...body, title: "Gesuch für den Einheiten-Test" });
+    await c.post(`/api/my/requests/${listing.json.id}/publish`, {});
+    const wish = (quantity) => d.post("/api/my/interests", { targetKind: "request", requestId: listing.json.id, offerId: null, quantity, unitKey: body.unitKey, priceAmount: 0 });
+    const first = await wish(10);
+    const edit = async (changes) => c.put(`/api/my/requests/${listing.json.id}`, { ...body, title: "Gesuch für den Einheiten-Test", ...changes, expectedRevision: (await c.get("/api/my/requests")).json.requests.find((item) => item.id === listing.json.id).revision });
+    const otherUnit = body.unitKey === "t" ? "kg" : "t";
+    const changed = await edit({ unitKey: otherUnit, quantity: 5, minLot: null });
+    check("the unit of a listing stays while an interest uses it", first.status === 200 && changed.status === 422 && changed.json?.fields?.[0]?.code === "UNIT_IN_USE", `${first.status} ${changed.status} ${changed.text.slice(0, 200)}`);
+    check("… everything else can still be changed", (await edit({ description: "Neue Beschreibung" })).status === 200);
+    await c.post(`/api/my/requests/${listing.json.id}/close`, { reason: "withdrawn" });
+    const late = await c.post(`/api/my/interests/${first.json.id}/decision`, { decision: "accepted" });
+    check("an interest in a closed listing cannot be accepted", late.status === 409 && late.json?.reason === "REQUEST_UNAVAILABLE", `${late.status} ${late.text}`);
+    check("… but declined", (await c.post(`/api/my/interests/${first.json.id}/decision`, { decision: "declined" })).status === 200);
+  }
   const metalRequest = await c.post("/api/my/requests", { ...body, title: "Aluminium test request", categoryId: metals.id, typeIds: [typeId("aluminium", metals)], formIds: [formId("sheet", metals)] });
   const metalPublished = await c.post(`/api/my/requests/${metalRequest.json.id}/publish`, { expectedRevision: metalRequest.json.revision });
   check("test fixture: a different-category request is active", metalRequest.status === 200 && metalPublished.status === 200);

@@ -1305,7 +1305,7 @@ API_GROUPS = [
         ("GET · POST", "/api/my/interests", "c-dal", "own site · sending: verified site", "targetKind (offer | request), offerId?, requestId?, quantity, unitKey, priceAmount?",
          "sent and received interests, newest 100 · <code>{ id }</code> · 422 when the unit is not the one of the listing · 409 while an own interest in the listing is pending · 429 above 30 per day", "live"),
         ("POST", "/api/my/interests/[id]/decision", "c-dal", "receiving site, verified", "decision (accepted | declined)",
-         "<code>{ id }</code> · 409 once decided · 409 <code>EXCEEDS_REMAINING</code> when the accepted quantities would exceed the listing · 404 for another site’s interest", "live"),
+         "<code>{ id }</code> · 409 once decided or when the listing is no longer open · 409 <code>EXCEEDS_REMAINING</code> when the accepted quantities would exceed the listing · 404 for another site’s interest", "live"),
         ("POST", "/api/my/interests/read", "c-dal", "own site", "–", "<code>{ ok }</code> – received interests and decisions on sent ones count as read", "live"),
     ]),
     ("5", "Negotiations and exchanges (Level 2)", [

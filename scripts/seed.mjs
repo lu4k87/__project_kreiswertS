@@ -119,6 +119,7 @@ async function resetDemo(db) {
   );
   await db.query(`delete from enquiries where from_site_id in (${demoSites}) or to_site_id in (${demoSites})`, domain);
   await db.query(`delete from request_responses where from_site_id in (${demoSites}) or to_site_id in (${demoSites})`, domain);
+  await db.query(`delete from listing_interests where from_site_id in (${demoSites}) or to_site_id in (${demoSites})`, domain);
   // exchanges first (they point at negotiations), revisions and history go with their parent rows
   // payments and contracts refer to exchanges and negotiations (their events and the chain consents cascade)
   await db.query(`delete from payments where payer_site_id in (${demoSites}) or payee_site_id in (${demoSites})`, domain);

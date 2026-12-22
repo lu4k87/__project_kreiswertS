@@ -34,6 +34,7 @@ import { requestProblems } from "../domain/request-rules";
 import { effectiveOfferStatus, expiryDate, type OfferDisplayStatus, type OfferStatus, type VerificationStatus } from "../domain/status";
 import type { RequestInput, RequestSearchQuery, RequestUpdate, ResponseInput } from "../validation/requests";
 import { getCatalogue } from "./catalogue";
+import { requireInterestUnit } from "./interests";
 import {
   requestCard,
   requestDetail,
@@ -383,6 +384,7 @@ export async function updateRequest(viewer: Viewer, requestId: number, input: Re
   const attributeKeys = await checkInput(fields, current.status === "draft" ? "draft" : "publish");
   return db.transaction(async (tx) => {
     const revision = await bump(tx, site.id, requestId, current.revision, { ...requestColumns(fields), ...storedParts(fields, attributeKeys) });
+    await requireInterestUnit(tx, "request", requestId, fields.unitKey);
     await writeRevision(tx, requestId, revision, userId, "updated", current.status, fields);
     return { id: requestId, revision };
   });

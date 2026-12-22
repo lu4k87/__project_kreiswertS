@@ -32,7 +32,7 @@ export function InterestButton({ kind, id, ownerId, categoryId, unitKey, status,
   const unitItem = catalogue?.units.find((item) => item.key === unitKey);
 
   async function open() {
-    setMessage("");
+    if (!sent) setMessage(""); // once sent, the confirmation stays: there is no form to show any more
     dialog.current?.showModal();
     if (catalogue) return;
     const result = await apiRequest<Catalogue>("GET", "/api/catalogue");

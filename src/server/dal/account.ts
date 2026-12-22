@@ -6,7 +6,7 @@ import { AccessError, requireAccount, type Member, type Viewer } from "../access
 import { db } from "../db/client";
 import { auth_sessions, auth_users, auth_verifications } from "../db/auth-schema";
 import {
-  assessments, chainConsents, companies, contracts, enquiries, exchanges, history, negotiations, notifications, offerPhotos,
+  assessments, chainConsents, companies, contracts, enquiries, exchanges, history, listingInterests, negotiations, notifications, offerPhotos,
   offers, paymentEvents, payments, proposalRevisions, requestResponses, requests, savedSearches, sites,
 } from "../db/schema";
 import { getCatalogue } from "./catalogue";
@@ -62,6 +62,7 @@ export async function exportMyData(viewer: Viewer): Promise<Record<string, unkno
     requests: await db.select().from(requests).where(eq(requests.siteId, site.id)),
     enquiries: readable(await db.select().from(enquiries).where(or(eq(enquiries.fromSiteId, site.id), eq(enquiries.toSiteId, site.id)))),
     responses: readable(await db.select().from(requestResponses).where(or(eq(requestResponses.fromSiteId, site.id), eq(requestResponses.toSiteId, site.id)))),
+    interests: readable(await db.select().from(listingInterests).where(or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id)))),
     negotiations: readable(await db.select().from(negotiations).where(inArray(negotiations.id, ownNegotiations))),
     proposals: readable(await db.select().from(proposalRevisions).where(inArray(proposalRevisions.negotiationId, ownNegotiations))),
     exchanges: await db.select().from(exchanges).where(or(eq(exchanges.offererSiteId, site.id), eq(exchanges.requesterSiteId, site.id))),
@@ -154,6 +155,10 @@ export async function closeMyAccount(viewer: Viewer): Promise<{ closed: true; re
 
     const now = new Date();
     const deals = await tx.select({ id: negotiations.id }).from(negotiations).where(dealsOfSite);
+    // interests are not binding: open ones end with the account, decided ones stay only while the site itself does
+    await tx
+      .delete(listingInterests)
+      .where(and(or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id)), deals.length ? eq(listingInterests.status, "pending") : undefined));
     if (deals.length === 0) {
       await tx.delete(history).where(and(eq(history.entity, "site"), eq(history.entityId, site.id)));
       await tx.update(sites).set({ duplicateOfSiteId: null }).where(eq(sites.duplicateOfSiteId, site.id));

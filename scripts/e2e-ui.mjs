@@ -490,6 +490,9 @@ async function interestWorkflow(browser) {
   await dialog.getByRole("button", { name: "Interesse senden" }).click();
   await dialog.getByRole("status").waitFor();
   check("an offer interest is sent from its detail page", (await dialog.innerText()).includes("Interesse gesendet"));
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+  await page.getByRole("button", { name: "Interesse bekunden" }).click();
+  check("the dialog still says so when it is opened again", (await dialog.innerText()).includes("Interesse gesendet"));
   const received = await open(supplier, "/notifications", errors);
   const item = received.locator('[data-testid="interest-notifications"] li').filter({ hasText: offer.title }).first();
   check("the supplier sees the quantity in notifications", (await item.innerText()).includes("10"));

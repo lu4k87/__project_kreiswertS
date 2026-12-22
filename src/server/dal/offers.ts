@@ -41,6 +41,7 @@ import { compareQuantityDesc } from "../domain/units";
 import type { OfferInput, OfferSearchQuery, OfferUpdate } from "../validation/offers";
 import { notifySavedSearches } from "./alerts";
 import { getCatalogue } from "./catalogue";
+import { requireInterestUnit } from "./interests";
 import {
   offerCard,
   offerDetail,
@@ -495,6 +496,7 @@ export async function updateOffer(viewer: Viewer, offerId: number, input: OfferU
   return db.transaction(async (tx) => {
     // onto the revision that was read: if a publish slipped in since, this fails instead of bypassing its rules
     const revision = await bump(tx, site.id, offerId, current.revision, { ...offerColumns(fields), ...storedParts(fields, attributeKeys) });
+    await requireInterestUnit(tx, "offer", offerId, fields.unitKey);
     await writeRevision(tx, offerId, revision, userId, "updated", current.status, fields);
     return { id: offerId, revision };
   });
