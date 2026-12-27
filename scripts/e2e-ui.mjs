@@ -159,7 +159,8 @@ async function header(browser) {
   check("click opens Create", (await create.getAttribute("aria-expanded")) === "true" && (await panel("create").isVisible()));
   const hrefs = await panel("create").getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   check("Create lists offer and request", hrefs.join() === "/my-offers/new,/my-requests/new", hrefs.join());
-  await page.mouse.click(300, 500);
+  // the page title: elsewhere the dashboard has controls (bars of the chart) that would react to the click
+  await page.locator("main h1").click();
   check("click outside closes Create", (await create.getAttribute("aria-expanded")) === "false" && !(await panel("create").isVisible()));
 
   await create.focus();
@@ -500,9 +501,70 @@ async function interestWorkflow(browser) {
   await item.getByText("Angenommen").waitFor();
   const sent = await open(buyer, "/notifications", errors);
   check("the requester sees the acceptance", (await sent.locator('[data-testid="interest-notifications"]').innerText()).includes("Angenommen"));
+
+  // the dashboard: reopen the accepted share, propose another quantity, accept it on the other side, remove it
+  const mine = await open(supplier, "/dashboard", errors);
+  const share = mine.locator("article").filter({ hasText: offer.title }).locator("li").filter({ hasText: "Unternehmen entfernen" }).first();
+  await share.getByRole("button", { name: "Wieder öffnen" }).click();
+  const openAt = (tab) => tab.getByTestId("open-interests").locator("article").filter({ hasText: offer.title }).locator("li").first();
+  await openAt(mine).getByText("Zurückgestellt", { exact: true }).waitFor();
+  await openAt(mine).getByRole("button", { name: "Menge anpassen" }).click();
+  await openAt(mine).getByRole("spinbutton").fill("6");
+  await openAt(mine).getByRole("button", { name: "Menge vorschlagen" }).click();
+  await openAt(mine).getByText("Antwort ausstehend").waitFor();
+  check("the site that proposed a quantity cannot decide on it", (await openAt(mine).getByRole("button", { name: /annehmen/i }).count()) === 0);
+  const theirs = await open(buyer, "/dashboard", errors);
+  const shown = await openAt(theirs).innerText();
+  check("the other site sees the original and the proposed quantity", /Ursprüngliche Menge\s+10\s/.test(shown) && /Vorgeschlagene Menge\s+6\s/.test(shown), shown.replace(/\s+/g, " "));
+  check("an interest in another site's offer is named as such", (await theirs.getByTestId("open-interests").innerText()).includes("Angebot eines anderen Standorts"));
+  await openAt(theirs).getByRole("button", { name: "Änderung annehmen" }).click();
+  const taken = theirs.locator("section").filter({ has: theirs.getByRole("heading", { name: "Geliefert aus Inseraten anderer Standorte" }) }).last();
+  await taken.waitFor();
+  check("what the buyer takes from another site's offer stays on its dashboard", /\b6\s/.test(await taken.innerText()) && (await taken.innerText()).includes(offer.title));
+  await mine.reload();
+  mine.once("dialog", (question) => question.accept());
+  await share.getByRole("button", { name: "Unternehmen entfernen" }).click();
+  await share.waitFor({ state: "detached" });
+  await sent.reload();
+  check("the buyer is told about the removal", (await sent.locator('[data-testid="interest-notifications"] li').filter({ hasText: offer.title }).first().innerText()).includes("Entfernt"));
   check("interest workflow has no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
   await buyer.close();
   await supplier.close();
+}
+
+async function dashboardChart(browser) {
+  section("Dashboard: listings per month and year");
+  const errors = [];
+  const ctx = await context(browser);
+  const draft = await ctx.request.post(`${BASE}/api/my/offers`, { headers: { origin: BASE }, data: { title: "Entwurf für die Auswertung" } });
+  const page = await open(ctx, "/dashboard", errors);
+  const { offers } = await (await ctx.request.get(`${BASE}/api/my/offers`)).json();
+  const { requests } = await (await ctx.request.get(`${BASE}/api/my/requests`)).json();
+  const bars = page.getByTestId("listing-chart").getByRole("button");
+  check("12 months, the current one last", (await bars.count()) === 12);
+  await page.getByRole("button", { name: "Jährlich" }).click();
+  const total = (await bars.evaluateAll((list) => list.map((bar) => bar.getAttribute("aria-label").match(/: (\d+) \D+(\d+)/).slice(1).map(Number)))).reduce(([a, b], [x, y]) => [a + x, b + y], [0, 0]);
+  const published = (items) => items.filter((item) => item.publishedAt).length;
+  check("the years count every published listing and no draft", (await bars.count()) === 5 && total[0] === published(offers) && total[1] === published(requests) && offers.some((item) => item.status === "draft"), `${total} – ${published(offers)}, ${published(requests)}`);
+  const last = bars.last();
+  await last.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  check("a bar opens the list of its listings", (await dialog.getByRole("listitem").count()) === (await last.getAttribute("aria-label")).match(/\d+(?= [A-Z])/g).map(Number).reduce((sum, n) => sum + n, 0), await last.getAttribute("aria-label"));
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  check("the focus stays out of the page behind the list", await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement.closest("dialog"))));
+  await page.setViewportSize({ width: 1440, height: 260 });
+  const reachable = await dialog.evaluate((element) => { const list = element.lastElementChild; list.scrollTop = list.scrollHeight; const end = list.lastElementChild.getBoundingClientRect().bottom; return end <= element.getBoundingClientRect().bottom + 1; });
+  check("a long list scrolls to its last entry", reachable);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  check("Escape closes the list and returns to the bar", await last.evaluate((bar) => document.activeElement === bar));
+  check("the draft of this test is deleted", (await ctx.request.delete(`${BASE}/api/my/offers/${(await draft.json()).id}`, { headers: { origin: BASE }, data: {} })).ok());
+  check("dashboard chart has no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
+  await ctx.close();
 }
 
 // ── Request list (like the offer list "Liste:B") ───────────────────────────────────────────────────────────────────
@@ -1012,7 +1074,7 @@ async function mouseAndCards(browser) {
   check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
 }
 
-const GROUPS = { header, "mouse-cards": mouseAndCards, account: accountPage, trade, "list-maps": listMaps, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, "listing-templates": listingTemplates, "interest-workflow": interestWorkflow, registration };
+const GROUPS = { header, "mouse-cards": mouseAndCards, account: accountPage, trade, "list-maps": listMaps, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, "listing-templates": listingTemplates, "interest-workflow": interestWorkflow, "dashboard-chart": dashboardChart, registration };
 
 const browser = await chromium.launch(process.env.E2E_BROWSER_PATH ? { executablePath: process.env.E2E_BROWSER_PATH, headless: true } : { channel: "chrome", headless: true });
 try {

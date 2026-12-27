@@ -3,13 +3,16 @@ import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { AccessError, RuleError, requireSite, requireVerifiedSite, type Viewer } from "../access";
 import { db } from "../db/client";
 import { listingInterests, offers, requests, sites } from "../db/schema";
-import { effectiveOfferStatus, type OfferStatus } from "../domain/status";
-import type { InterestInput } from "../validation/interests";
+import { decidingSite, sumQuantities } from "../domain/interest";
+import { effectiveOfferStatus, type OfferDisplayStatus, type OfferStatus } from "../domain/status";
+import type { InterestDecision, InterestInput } from "../validation/interests";
 import { requireVerifiedParty, siteNamesOf } from "./negotiations";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type InterestRow = typeof listingInterests.$inferSelect;
 
 const MAX_PER_DAY = 30;
+const MAX_LISTED = 100;
 
 export async function createInterest(viewer: Viewer, input: InterestInput) {
   const { site, userId } = requireVerifiedSite(viewer);
@@ -41,7 +44,7 @@ export async function createInterest(viewer: Viewer, input: InterestInput) {
       input.targetKind === "offer" ? eq(listingInterests.offerId, input.offerId!) : eq(listingInterests.requestId, input.requestId!),
     ));
     if (existing) throw new AccessError("CONFLICT");
-    const [created] = await tx.insert(listingInterests).values({ ...input, fromSiteId: site.id, toSiteId: target.siteId, senderUserId: userId }).returning({ id: listingInterests.id });
+    const [created] = await tx.insert(listingInterests).values({ ...input, fromSiteId: site.id, toSiteId: target.siteId, senderUserId: userId, senderReadAt: now }).returning({ id: listingInterests.id });
     return created;
   });
 }
@@ -58,207 +61,219 @@ export async function requireInterestUnit(tx: Tx, kind: "offer" | "request", lis
   if (other) throw new RuleError([{ field: "unitKey", code: "UNIT_IN_USE" }]);
 }
 
-export async function decideInterest(viewer: Viewer, id: number, decision: "accepted" | "declined") {
+/** Locks an interest of the site; for any other site it does not exist. */
+async function lockInterest(tx: Tx, siteId: number, id: number, allowed: InterestRow["status"][]): Promise<InterestRow> {
+  const [interest] = await tx.select().from(listingInterests).where(and(
+    eq(listingInterests.id, id),
+    or(eq(listingInterests.fromSiteId, siteId), eq(listingInterests.toSiteId, siteId)),
+  )).for("update");
+  if (!interest) throw new AccessError("NOT_FOUND");
+  if (!allowed.includes(interest.status)) throw new AccessError("CONFLICT");
+  return interest;
+}
+
+/** Locks the listing of an interest; nothing is agreed or reopened once it is closed or expired. */
+async function lockOpenListing(tx: Tx, interest: InterestRow): Promise<{ quantity: number | null }> {
+  const listing = interest.targetKind === "offer"
+    ? (await tx.select({ quantity: offers.quantity, status: offers.status, expiresAt: offers.expiresAt }).from(offers).where(eq(offers.id, interest.offerId!)).for("update"))[0]
+    : (await tx.select({ quantity: requests.quantity, status: requests.status, expiresAt: requests.expiresAt }).from(requests).where(eq(requests.id, interest.requestId!)).for("update"))[0];
+  if (!listing || effectiveOfferStatus(listing.status as OfferStatus, listing.expiresAt) !== "active") throw new AccessError("CONFLICT", { reason: interest.targetKind === "offer" ? "UNAVAILABLE" : "REQUEST_UNAVAILABLE" });
+  return { quantity: listing.quantity == null ? null : Number(listing.quantity) };
+}
+
+/** Read marks after a change: the site that acted has seen it, for the other one it is new. */
+const readBy = (interest: InterestRow, siteId: number, now: Date) => ({
+  senderReadAt: interest.fromSiteId === siteId ? now : null,
+  receiverReadAt: interest.toSiteId === siteId ? now : null,
+});
+
+/** Accepts or declines. `quantity` is the one the site was looking at: a change made in the meantime is not accepted unseen. */
+export async function decideInterest(viewer: Viewer, id: number, { decision, quantity }: InterestDecision) {
   const { site } = requireVerifiedSite(viewer);
   return db.transaction(async (tx) => {
-    const [interest] = await tx.select().from(listingInterests).where(and(
-      eq(listingInterests.id, id),
-      or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id)),
-    )).for("update");
-    if (!interest) throw new AccessError("NOT_FOUND");
-    if (interest.status !== "pending") throw new AccessError("CONFLICT");
-
-    if (interest.proposedQuantity != null) {
-      if (interest.proposedBySiteId === site.id) throw new AccessError("CONFLICT");
-    } else if (interest.toSiteId !== site.id) {
-      throw new AccessError("NOT_FOUND");
-    }
+    const interest = await lockInterest(tx, site.id, id, ["pending", "accepted", "declined"]);
+    // the sender decides only on a quantity the owner proposed
+    if (interest.proposedBySiteId === null && interest.toSiteId !== site.id) throw new AccessError("NOT_FOUND");
+    if (interest.status !== "pending" || decidingSite(interest) !== site.id) throw new AccessError("CONFLICT");
+    const agreed = Number(interest.proposedQuantity ?? interest.quantity);
+    if (quantity !== undefined && quantity !== agreed) throw new AccessError("CONFLICT", { reason: "QUANTITY_CHANGED" });
 
     if (decision === "accepted") {
-      const acceptedQuantity = interest.proposedQuantity != null ? Number(interest.proposedQuantity) : Number(interest.quantity);
-      const listing = interest.targetKind === "offer"
-        ? (await tx.select({ quantity: offers.quantity, status: offers.status, expiresAt: offers.expiresAt }).from(offers).where(eq(offers.id, interest.offerId!)).for("update"))[0]
-        : (await tx.select({ quantity: requests.quantity, status: requests.status, expiresAt: requests.expiresAt }).from(requests).where(eq(requests.id, interest.requestId!)).for("update"))[0];
-      if (!listing || effectiveOfferStatus(listing.status as OfferStatus, listing.expiresAt) !== "active") throw new AccessError("CONFLICT", { reason: interest.targetKind === "offer" ? "UNAVAILABLE" : "REQUEST_UNAVAILABLE" });
-      await requireVerifiedParty(tx, interest.fromSiteId);
+      const listing = await lockOpenListing(tx, interest);
+      await requireVerifiedParty(tx, interest.fromSiteId === site.id ? interest.toSiteId : interest.fromSiteId);
       const [{ taken }] = await tx.select({ taken: sql<string>`coalesce(sum(${listingInterests.quantity}), 0)` }).from(listingInterests).where(and(
         eq(listingInterests.status, "accepted"), eq(listingInterests.targetKind, interest.targetKind),
         interest.targetKind === "offer" ? eq(listingInterests.offerId, interest.offerId!) : eq(listingInterests.requestId, interest.requestId!),
       ));
-      if (listing.quantity != null && Number(taken) + acceptedQuantity > Number(listing.quantity) + 1e-9) throw new AccessError("CONFLICT", { reason: "EXCEEDS_REMAINING" });
+      if (listing.quantity !== null && sumQuantities([Number(taken), agreed]) > listing.quantity) throw new AccessError("CONFLICT", { reason: "EXCEEDS_REMAINING" });
     }
 
     const now = new Date();
     await tx.update(listingInterests).set({
       status: decision,
-      quantity: decision === "accepted" && interest.proposedQuantity != null ? interest.proposedQuantity : interest.quantity,
+      quantity: decision === "accepted" ? agreed : interest.quantity,
       decidedAt: now,
-      senderReadAt: null,
-      receiverReadAt: now,
       proposedQuantity: null,
       proposedBySiteId: null,
       heldAt: null,
       heldBySiteId: null,
+      ...readBy(interest, site.id, now),
     }).where(eq(listingInterests.id, id));
     return { id };
   });
 }
 
+/** Proposes another quantity; the other site decides on it. An accepted interest is open again until then. */
 export async function counterInterest(viewer: Viewer, id: number, quantity: number) {
   const { site } = requireVerifiedSite(viewer);
   return db.transaction(async (tx) => {
-    const [interest] = await tx.select().from(listingInterests).where(and(
-      eq(listingInterests.id, id),
-      or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id)),
-    )).for("update");
-    if (!interest || !["pending", "accepted"].includes(interest.status)) throw interest ? new AccessError("CONFLICT") : new AccessError("NOT_FOUND");
-
-    const listing = interest.targetKind === "offer"
-      ? (await tx.select({ quantity: offers.quantity, status: offers.status, expiresAt: offers.expiresAt }).from(offers).where(eq(offers.id, interest.offerId!)).for("update"))[0]
-      : (await tx.select({ quantity: requests.quantity, status: requests.status, expiresAt: requests.expiresAt }).from(requests).where(eq(requests.id, interest.requestId!)).for("update"))[0];
-    if (!listing || effectiveOfferStatus(listing.status as OfferStatus, listing.expiresAt) !== "active") throw new AccessError("CONFLICT", { reason: interest.targetKind === "offer" ? "UNAVAILABLE" : "REQUEST_UNAVAILABLE" });
-    if (listing.quantity != null && quantity > Number(listing.quantity) + 1e-9) throw new AccessError("CONFLICT", { reason: "EXCEEDS_REMAINING" });
-
-    const now = new Date();
+    const interest = await lockInterest(tx, site.id, id, ["pending", "accepted"]);
+    const listing = await lockOpenListing(tx, interest);
+    if (listing.quantity !== null && quantity > listing.quantity) throw new AccessError("CONFLICT", { reason: "EXCEEDS_REMAINING" });
     await tx.update(listingInterests).set({
       status: "pending",
       proposedQuantity: quantity,
       proposedBySiteId: site.id,
       decidedAt: null,
-      senderReadAt: null,
-      receiverReadAt: null,
+      ...readBy(interest, site.id, new Date()),
     }).where(eq(listingInterests.id, id));
     return { id, quantity };
   });
 }
 
+/** Opens an accepted interest again, on hold. Not after the listing has ended: it could never be accepted again. */
 export async function moveInterestToManagement(viewer: Viewer, id: number) {
   const { site } = requireVerifiedSite(viewer);
   return db.transaction(async (tx) => {
-    const [interest] = await tx.select().from(listingInterests).where(and(
-      eq(listingInterests.id, id),
-      or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id)),
-    )).for("update");
-    if (!interest) throw new AccessError("NOT_FOUND");
-    if (interest.status !== "accepted") throw new AccessError("CONFLICT");
-
+    const interest = await lockInterest(tx, site.id, id, ["accepted"]);
+    await lockOpenListing(tx, interest);
     const now = new Date();
-    await tx.update(listingInterests).set({
-      status: "pending",
-      proposedQuantity: null,
-      proposedBySiteId: null,
-      decidedAt: null,
-      heldAt: now,
-      heldBySiteId: site.id,
-      removedAt: null,
-      senderReadAt: null,
-      receiverReadAt: null,
-    }).where(eq(listingInterests.id, id));
+    await tx.update(listingInterests).set({ status: "pending", decidedAt: null, heldAt: now, heldBySiteId: site.id, ...readBy(interest, site.id, now) }).where(eq(listingInterests.id, id));
     return { id, moved: true };
   });
 }
 
+/** Marks an open interest as on hold, or lifts the hold; it can be decided either way. */
 export async function holdInterest(viewer: Viewer, id: number, held: boolean) {
   const { site } = requireVerifiedSite(viewer);
   return db.transaction(async (tx) => {
-    const [interest] = await tx.select().from(listingInterests).where(and(
-      eq(listingInterests.id, id),
-      or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id)),
-    )).for("update");
-    if (!interest || interest.status !== "pending") throw interest ? new AccessError("CONFLICT") : new AccessError("NOT_FOUND");
-    await tx.update(listingInterests).set({
-      heldAt: held ? new Date() : null,
-      heldBySiteId: held ? site.id : null,
-      senderReadAt: null,
-      receiverReadAt: null,
-    }).where(eq(listingInterests.id, id));
+    const interest = await lockInterest(tx, site.id, id, ["pending"]);
+    const now = new Date();
+    await tx.update(listingInterests).set({ heldAt: held ? now : null, heldBySiteId: held ? site.id : null, ...readBy(interest, site.id, now) }).where(eq(listingInterests.id, id));
     return { id, held };
   });
 }
 
+/** Ends an accepted interest and frees its quantity – also after the listing has ended. */
 export async function removeInterest(viewer: Viewer, id: number) {
   const { site } = requireVerifiedSite(viewer);
   return db.transaction(async (tx) => {
-    const [interest] = await tx.select().from(listingInterests).where(and(
-      eq(listingInterests.id, id),
-      or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id)),
-    )).for("update");
-    if (!interest) throw new AccessError("NOT_FOUND");
-    if (interest.status !== "accepted") throw new AccessError("CONFLICT");
+    const interest = await lockInterest(tx, site.id, id, ["accepted"]);
     const now = new Date();
-    await tx.update(listingInterests).set({
-      status: "declined",
-      decidedAt: now,
-      removedAt: now,
-      senderReadAt: null,
-      receiverReadAt: null,
-    }).where(eq(listingInterests.id, id));
+    await tx.update(listingInterests).set({ status: "declined", decidedAt: now, removedAt: now, ...readBy(interest, site.id, now) }).where(eq(listingInterests.id, id));
     return { id, removed: true };
   });
 }
 
+export type AllocationPart = { id: number; site: string | null; quantity: number; priceAmount: number | null };
+export type AllocatedListing = { kind: "offer" | "request"; listingId: number; title: string; status: OfferDisplayStatus; total: number; accepted: number; left: number; unitKey: string; parts: AllocationPart[] };
+export type AllocationElsewhere = AllocationPart & { title: string; unitKey: string; active: boolean };
+
 /**
- * Dashboard view of the accepted interests: for each own listing how its quantity is shared out (and what is left), and
- * what other sites provide to this site or take from it.
+ * Dashboard view of the accepted interests, all of them: how the quantity of each own listing is shared out (the active
+ * listings, and ended ones that still have accepted shares), and what this site takes from or provides to listings of others.
  */
-export async function listAllocations(viewer: Viewer) {
+export async function listAllocations(viewer: Viewer): Promise<{ listings: AllocatedListing[]; incoming: AllocationElsewhere[]; outgoing: AllocationElsewhere[] }> {
   const { site } = requireSite(viewer);
-  const rows = await db.select({ interest: listingInterests, offer: { title: offers.title, quantity: offers.quantity, unitKey: offers.unitKey }, request: { title: requests.title, quantity: requests.quantity, unitKey: requests.unitKey } })
-    .from(listingInterests).leftJoin(offers, eq(listingInterests.offerId, offers.id)).leftJoin(requests, eq(listingInterests.requestId, requests.id))
-    .where(and(inArray(listingInterests.status, ["pending", "accepted"]), or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id))))
-    .orderBy(desc(listingInterests.decidedAt), desc(listingInterests.id));
+  const [rows, ownOffers, ownRequests] = await Promise.all([
+    db.select({
+      interest: listingInterests,
+      offer: { title: offers.title, status: offers.status, expiresAt: offers.expiresAt },
+      request: { title: requests.title, status: requests.status, expiresAt: requests.expiresAt },
+    })
+      .from(listingInterests).leftJoin(offers, eq(listingInterests.offerId, offers.id)).leftJoin(requests, eq(listingInterests.requestId, requests.id))
+      .where(and(eq(listingInterests.status, "accepted"), or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id))))
+      .orderBy(desc(listingInterests.decidedAt), desc(listingInterests.id)),
+    db.select({ id: offers.id, title: offers.title, quantity: offers.quantity, unitKey: offers.unitKey, status: offers.status, expiresAt: offers.expiresAt })
+      .from(offers).where(and(eq(offers.siteId, site.id), ne(offers.status, "draft"))).orderBy(desc(offers.updatedAt), desc(offers.id)),
+    db.select({ id: requests.id, title: requests.title, quantity: requests.quantity, unitKey: requests.unitKey, status: requests.status, expiresAt: requests.expiresAt })
+      .from(requests).where(and(eq(requests.siteId, site.id), ne(requests.status, "draft"))).orderBy(desc(requests.updatedAt), desc(requests.id)),
+  ]);
   const names = await siteNamesOf(rows.map(({ interest }) => interest.fromSiteId === site.id ? interest.toSiteId : interest.fromSiteId));
-  const listings = new Map<string, { kind: "offer" | "request"; listingId: number; title: string; total: number; unitKey: string; parts: { id: number; site: string | null; quantity: number; priceAmount: number | null }[] }>();
-  const incoming: { id: number; title: string; site: string | null; quantity: number; unitKey: string; priceAmount: number | null }[] = [];
-  const outgoing: { id: number; title: string; site: string | null; quantity: number; unitKey: string; priceAmount: number | null }[] = [];
+  const shares = new Map<string, AllocationPart[]>();
+  const incoming: AllocationElsewhere[] = [];
+  const outgoing: AllocationElsewhere[] = [];
   for (const { interest, offer, request } of rows) {
-    const kind = interest.targetKind as "offer" | "request";
-    const listing = kind === "offer" ? offer : request;
-    const quantity = Number(interest.quantity);
-    const otherSite = names.get(interest.fromSiteId === site.id ? interest.toSiteId : interest.fromSiteId);
-    const other = otherSite ? `${otherSite.companyName} – ${otherSite.name}` : null;
+    const other = names.get(interest.fromSiteId === site.id ? interest.toSiteId : interest.fromSiteId);
+    const part: AllocationPart = {
+      id: interest.id,
+      site: other ? `${other.companyName} – ${other.name}` : null,
+      quantity: Number(interest.quantity),
+      priceAmount: interest.priceAmount == null ? null : Number(interest.priceAmount),
+    };
     if (interest.toSiteId === site.id) {
-      const listingId = kind === "offer" ? interest.offerId! : interest.requestId!;
-      const key = `${kind}:${listingId}`;
-      const entry = listings.get(key) ?? { kind, listingId, title: listing?.title ?? "", total: Number(listing?.quantity ?? 0), unitKey: interest.unitKey, parts: [] };
-      if (interest.status === "accepted") entry.parts.push({ id: interest.id, site: other, quantity, priceAmount: interest.priceAmount == null ? null : Number(interest.priceAmount) });
-      listings.set(key, entry);
+      const key = `${interest.targetKind}:${interest.targetKind === "offer" ? interest.offerId : interest.requestId}`;
+      shares.set(key, [...(shares.get(key) ?? []), part]);
+      continue;
     }
-    // the site that receives the material: the sender of an offer interest, the owner of a request
-    const receivesHere = kind === "offer" ? interest.fromSiteId === site.id : interest.toSiteId === site.id;
-    const item = { id: interest.id, title: listing?.title ?? "", site: other, quantity, unitKey: interest.unitKey, priceAmount: interest.priceAmount == null ? null : Number(interest.priceAmount) };
-    if (interest.status === "accepted") (receivesHere ? incoming : outgoing).push(item);
+    // an interest in an offer takes material from it, one in a request provides it
+    const listing = (interest.targetKind === "offer" ? offer : request)!;
+    const active = effectiveOfferStatus(listing.status as OfferStatus, listing.expiresAt) === "active";
+    (interest.targetKind === "offer" ? incoming : outgoing).push({ ...part, title: listing.title, unitKey: interest.unitKey, active });
   }
-  return {
-    listings: [...listings.values()].map((entry) => ({ ...entry, left: Math.max(0, entry.total - entry.parts.reduce((sum, part) => sum + part.quantity, 0)) })),
-    incoming,
-    outgoing,
-  };
+  const listings = (["offer", "request"] as const).flatMap((kind) => (kind === "offer" ? ownOffers : ownRequests).flatMap((listing): AllocatedListing[] => {
+    const parts = shares.get(`${kind}:${listing.id}`) ?? [];
+    const status = effectiveOfferStatus(listing.status as OfferStatus, listing.expiresAt);
+    if ((status !== "active" && parts.length === 0) || listing.quantity == null || listing.unitKey == null) return [];
+    const total = Number(listing.quantity);
+    const accepted = sumQuantities(parts.map((part) => part.quantity));
+    return [{ kind, listingId: listing.id, title: listing.title, status, total, accepted, left: Math.max(0, sumQuantities([total, -accepted])), unitKey: listing.unitKey, parts }];
+  }));
+  return { listings, incoming, outgoing };
 }
 
-export async function listInterests(viewer: Viewer) {
+/** The accepted quantity per listing ("offer:12") of the given interests. */
+async function acceptedTotals(interests: InterestRow[]): Promise<Map<string, number>> {
+  const idsOf = (kind: "offer" | "request") => interests.filter((interest) => interest.targetKind === kind).map((interest) => (kind === "offer" ? interest.offerId! : interest.requestId!));
+  if (interests.length === 0) return new Map();
+  const listingId = sql<number>`case when ${listingInterests.targetKind} = 'offer' then ${listingInterests.offerId} else ${listingInterests.requestId} end`.mapWith(Number);
+  const rows = await db.select({ kind: listingInterests.targetKind, listingId, total: sql<string>`sum(${listingInterests.quantity})` }).from(listingInterests)
+    .where(and(eq(listingInterests.status, "accepted"), or(
+      and(eq(listingInterests.targetKind, "offer"), inArray(listingInterests.offerId, idsOf("offer"))),
+      and(eq(listingInterests.targetKind, "request"), inArray(listingInterests.requestId, idsOf("request"))),
+    )))
+    .groupBy(listingInterests.targetKind, listingId);
+  return new Map(rows.map((row) => [`${row.kind}:${row.listingId}`, Number(row.total)]));
+}
+
+/** Sent and received interests: unread ones first, then the newest, at most 100 – or, for the dashboard, every open one. */
+export async function listInterests(viewer: Viewer, scope: "recent" | "open" = "recent") {
   const { site } = requireSite(viewer);
-  const rows = await db.select({
+  const unread = sql`(case when ${listingInterests.fromSiteId} = ${site.id} then ${listingInterests.senderReadAt} else ${listingInterests.receiverReadAt} end is null)`;
+  const query = db.select({
     interest: listingInterests,
     offerTitle: offers.title,
     offerQuantity: offers.quantity,
-    offerUnitKey: offers.unitKey,
     requestTitle: requests.title,
     requestQuantity: requests.quantity,
-    requestUnitKey: requests.unitKey,
   })
     .from(listingInterests).leftJoin(offers, eq(listingInterests.offerId, offers.id)).leftJoin(requests, eq(listingInterests.requestId, requests.id))
-    .where(or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id)))
-    .orderBy(desc(listingInterests.createdAt), desc(listingInterests.id)).limit(100);
+    .where(and(scope === "open" ? eq(listingInterests.status, "pending") : undefined, or(eq(listingInterests.fromSiteId, site.id), eq(listingInterests.toSiteId, site.id))))
+    .orderBy(desc(unread), desc(listingInterests.createdAt), desc(listingInterests.id));
+  const rows = scope === "open" ? await query : await query.limit(MAX_LISTED);
+  const taken = await acceptedTotals(rows.map(({ interest }) => interest).filter((interest) => interest.status === "pending"));
   const names = await siteNamesOf(rows.map(({ interest }) => interest.fromSiteId === site.id ? interest.toSiteId : interest.fromSiteId));
-  return rows.map(({ interest, offerTitle, offerQuantity, offerUnitKey, requestTitle, requestQuantity, requestUnitKey }) => {
+  return rows.map(({ interest, offerTitle, offerQuantity, requestTitle, requestQuantity }) => {
     const received = interest.toSiteId === site.id;
     const listingQuantity = interest.targetKind === "offer" ? offerQuantity : requestQuantity;
-    const listingUnitKey = interest.targetKind === "offer" ? offerUnitKey : requestUnitKey;
+    const listingId = interest.targetKind === "offer" ? interest.offerId! : interest.requestId!;
+    const pending = interest.status === "pending";
+    const proposedQuantity = interest.proposedQuantity == null ? null : Number(interest.proposedQuantity);
+    const wanted = sumQuantities([taken.get(`${interest.targetKind}:${listingId}`) ?? 0, proposedQuantity ?? Number(interest.quantity)]);
     return {
       id: interest.id,
       kind: interest.targetKind as "offer" | "request",
-      listingId: interest.targetKind === "offer" ? interest.offerId! : interest.requestId!,
+      listingId,
       title: (interest.targetKind === "offer" ? offerTitle : requestTitle) ?? "",
       relatedTitle: interest.targetKind === "offer" ? requestTitle : offerTitle,
       otherSite: names.get(received ? interest.fromSiteId : interest.toSiteId) ?? null,
@@ -266,15 +281,15 @@ export async function listInterests(viewer: Viewer) {
       unitKey: interest.unitKey,
       priceAmount: interest.priceAmount,
       status: interest.status as "pending" | "accepted" | "declined",
-      proposedQuantity: interest.proposedQuantity == null ? null : Number(interest.proposedQuantity),
-      proposedBySiteId: interest.proposedBySiteId,
+      proposedQuantity,
       held: interest.heldAt !== null,
-      heldBySiteId: interest.heldBySiteId,
       removed: interest.removedAt !== null,
-      listingQuantity: listingQuantity == null ? null : Number(listingQuantity),
-      listingUnitKey: listingUnitKey ?? interest.unitKey,
       received,
-      read: received ? interest.receiverReadAt !== null : interest.status === "pending" || interest.senderReadAt !== null,
+      /** This site is the one to accept or decline. */
+      canDecide: pending && decidingSite(interest) === site.id,
+      /** The quantity to decide on is still left. Both sites see only this, not how much other sites were promised. */
+      fits: !pending || listingQuantity == null || wanted <= Number(listingQuantity),
+      read: (received ? interest.receiverReadAt : interest.senderReadAt) !== null,
       createdAt: interest.createdAt.toISOString(),
       decidedAt: interest.decidedAt?.toISOString() ?? null,
     };
@@ -284,7 +299,7 @@ export async function listInterests(viewer: Viewer) {
 export async function unreadInterestCount(siteId: number) {
   const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(listingInterests).where(or(
     and(eq(listingInterests.toSiteId, siteId), isNull(listingInterests.receiverReadAt)),
-    and(eq(listingInterests.fromSiteId, siteId), ne(listingInterests.status, "pending"), isNull(listingInterests.senderReadAt)),
+    and(eq(listingInterests.fromSiteId, siteId), isNull(listingInterests.senderReadAt)),
   ));
   return count;
 }
@@ -294,7 +309,7 @@ export async function markInterestsRead(viewer: Viewer) {
   const now = new Date();
   await db.transaction(async (tx) => {
     await tx.update(listingInterests).set({ receiverReadAt: now }).where(and(eq(listingInterests.toSiteId, site.id), isNull(listingInterests.receiverReadAt)));
-    await tx.update(listingInterests).set({ senderReadAt: now }).where(and(eq(listingInterests.fromSiteId, site.id), ne(listingInterests.status, "pending"), isNull(listingInterests.senderReadAt)));
+    await tx.update(listingInterests).set({ senderReadAt: now }).where(and(eq(listingInterests.fromSiteId, site.id), isNull(listingInterests.senderReadAt)));
   });
   return { ok: true };
 }

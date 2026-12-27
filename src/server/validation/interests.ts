@@ -13,7 +13,10 @@ export const interestInput = z.object({
   if (value.targetKind === "request" && (value.requestId == null || value.priceAmount == null)) context.addIssue({ code: "custom", path: ["priceAmount"], message: "INVALID" });
 });
 
-export const interestDecision = z.object({ decision: z.enum(["accepted", "declined"]) });
+/** Accepting names the quantity that is accepted, so a quantity changed in the meantime is noticed. */
+export const interestDecision = z.object({ decision: z.enum(["accepted", "declined"]), quantity: decimal(3).optional() })
+  .refine((value) => value.decision === "declined" || value.quantity !== undefined, { path: ["quantity"] });
 export const interestCounter = z.object({ quantity: decimal(3).refine((value) => value > 0) });
 export const interestHold = z.object({ held: z.boolean() });
 export type InterestInput = z.infer<typeof interestInput>;
+export type InterestDecision = z.infer<typeof interestDecision>;

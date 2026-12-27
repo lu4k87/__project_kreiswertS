@@ -8,16 +8,18 @@ import { getCatalogue } from "@/server/dal/catalogue";
 import { listAllocations, listInterests } from "@/server/dal/interests";
 import { listEnquiries } from "@/server/dal/enquiries";
 import { listMyOffers } from "@/server/dal/offers";
-import { listExchanges } from "@/server/dal/exchanges";
+import { listExchanges, listReceipts } from "@/server/dal/exchanges";
 import { listNegotiations } from "@/server/dal/negotiations";
 import { listMyRequests, listResponses } from "@/server/dal/requests";
 import { getMySite } from "@/server/dal/sites";
+import type { ClosureReason } from "@/server/domain/listing";
+import { countProgress, listingProgress, publicationPeriods, receivedQuantity, type PublicationPeriod } from "@/server/domain/interest";
 import { Badge, EmptyState, Notice, PageHeader, Section, Stat, buttonPrimary, buttonSecondary, buttonSmall, grid12, linkClass, stack } from "@/components/ui/elements";
 import { ArrowUpRightIcon, DashboardIcon, FileTextIcon, HandshakeIcon, LayersIcon, MailIcon, PackageIcon, PencilIcon, PlusIcon, RecycleIcon, SearchIcon, SendIcon, ShieldCheckIcon, TruckIcon } from "@/components/ui/icons";
 import { ROUTES, editOfferPath } from "@/components/layout/links";
 import { AllocationPanel } from "@/components/interests/allocation-panel";
 import { EnquiryList } from "@/components/enquiries/enquiry-list";
-import { DashboardAnalytics } from "@/components/dashboard/dashboard-analytics";
+import { DashboardAnalytics, type ChartPeriod } from "@/components/dashboard/dashboard-analytics";
 import { makeFormatters } from "@/components/offers/format";
 import { OfferCard } from "@/components/offers/offer-card";
 import { platformPage } from "../gate";
@@ -50,7 +52,7 @@ export default async function DashboardPage() {
   }
 
   const viewer = page.viewer;
-  const [site, offers, enquiries, catalogue, requests, responses, negotiations, exchanges, allocations, interests] = await Promise.all([
+  const [site, offers, enquiries, catalogue, requests, responses, negotiations, exchanges, allocations, openInterests, receipts] = await Promise.all([
     getMySite(viewer),
     listMyOffers(viewer),
     listEnquiries(viewer),
@@ -60,7 +62,8 @@ export default async function DashboardPage() {
     listNegotiations(viewer),
     listExchanges(viewer),
     listAllocations(viewer),
-    listInterests(viewer),
+    listInterests(viewer, "open"),
+    listReceipts(viewer),
   ]);
   const trade = p.dashboardTrade;
   const l2 = p.dashboardL2;
@@ -72,6 +75,25 @@ export default async function DashboardPage() {
   const ended = offers.filter((offer) => offer.status === "closed" || offer.status === "expired");
   const unanswered = enquiries.filter((enquiry) => enquiry.direction === "received" && !enquiry.response);
   const verified = site.verificationStatus === "verified";
+  const accepted = new Map(allocations.listings.map((listing) => [`${listing.kind}:${listing.listingId}`, listing.accepted]));
+  const progress = {
+    offers: countProgress(offers.map((offer) => listingProgress({
+      status: offer.status, closureReason: null, quantity: offer.quantity, accepted: accepted.get(`offer:${offer.id}`) ?? 0,
+      received: receivedQuantity(receipts.filter((receipt) => receipt.offerId === offer.id), offer.unitKey, catalogue.units),
+    }))),
+    requests: countProgress(requests.map((request) => listingProgress({
+      status: request.status, closureReason: request.closureReason as ClosureReason | null, quantity: request.quantity, accepted: accepted.get(`request:${request.id}`) ?? 0,
+      received: receivedQuantity(receipts.filter((receipt) => receipt.requestId === request.id), request.unitKey, catalogue.units),
+    }))),
+  };
+  const periods = publicationPeriods(offers, requests);
+  // date texts are written here once: the browser may abbreviate months differently from the server
+  const labelled = (period: PublicationPeriod): ChartPeriod => {
+    const month = (style: "long" | "short" | "narrow") => new Intl.DateTimeFormat(page.locale, { month: style, ...(style === "long" && { year: "numeric" }), timeZone: "UTC" }).format(new Date(`${period.key}-15T12:00:00Z`));
+    const dated = (items: PublicationPeriod["offers"]) => items.map((item) => ({ ...item, date: format.date(item.day) }));
+    const yearly = period.key.length === 4;
+    return { key: period.key, label: yearly ? period.key : month("long"), short: yearly ? period.key : month("short"), narrow: yearly ? period.key : month("narrow"), offers: dated(period.offers), requests: dated(period.requests) };
+  };
   const glance: { value: number; label: string; href?: string }[] = [
     { value: active.length, label: d.activeOffers, href: ROUTES.myOffers },
     { value: drafts.length, label: d.draftOffers, href: myOffersPath("draft") },
@@ -108,52 +130,7 @@ export default async function DashboardPage() {
         </Notice>
       )}
 
-      <DashboardAnalytics
-        locale={page.locale}
-        offers={offers.map((offer) => ({
-          id: offer.id,
-          title: offer.title,
-          date: offer.publishedAt ?? offer.updatedAt,
-          status: offer.status,
-          quantity: offer.quantity,
-        }))}
-        requests={requests.map((request) => ({
-          id: request.id,
-          title: request.title,
-          date: request.publishedAt ?? request.updatedAt,
-          status: request.status,
-          closureReason: request.closureReason as "fulfilled" | "withdrawn" | null,
-          quantity: request.quantity,
-        }))}
-        exchanges={exchanges.exchanges.map((exchange) => ({
-          offerId: exchange.offer.id,
-          status: exchange.status,
-        }))}
-        interests={interests}
-        labels={{
-          title: d.analyticsTitle,
-          text: d.analyticsText,
-          monthly: d.monthly,
-          yearly: d.yearly,
-          offers: d.offers,
-          requests: d.requests,
-          fulfilmentTitle: d.fulfilmentTitle,
-          fulfilmentText: d.fulfilmentText,
-          fulfilled: d.fulfilled,
-          open: d.open,
-          ended: d.ended,
-          withdrawn: d.withdrawn,
-          fulfilmentOffers: d.fulfilmentOffers,
-          fulfilmentRequests: d.fulfilmentRequests,
-          noChartData: d.noChartData,
-          listingCount: d.listingCount,
-          chartPeriod: d.chartPeriod,
-          chartPopupTitle: d.chartPopupTitle,
-          chartPopupOffers: d.chartPopupOffers,
-          chartPopupRequests: d.chartPopupRequests,
-          chartPopupClose: d.chartPopupClose,
-        }}
-      />
+      <DashboardAnalytics periods={{ monthly: periods.monthly.map(labelled), yearly: periods.yearly.map(labelled) }} progress={progress} t={d} closeLabel={p.interests.close} />
 
       {/* Layout "Dash:A" (user, 2026-11-28): the own listings on the left (8 of 12 columns), on the right the figures
           as rows, the newest enquiries and the ways on. Below 1024 px one column: figures first, then the lists. */}
@@ -182,16 +159,7 @@ export default async function DashboardPage() {
 
           <div className="min-w-0 max-lg:order-3">
             <Section title={p.interests.allocTitle} icon={<PackageIcon size={18} />} id="allocations">
-              <AllocationPanel
-                data={allocations}
-                interests={interests}
-                offerTotals={active.map((offer) => ({ id: offer.id, title: offer.title, quantity: offer.quantity, unitKey: offer.unitKey }))}
-                requestTotals={activeRequests.map((request) => ({ id: request.id, title: request.title, quantity: request.quantity, unitKey: request.unitKey }))}
-                siteId={viewer.site.id}
-                t={p.interests}
-                errors={p.errors}
-                locale={page.locale}
-              />
+              <AllocationPanel data={allocations} open={openInterests} units={catalogue.units} t={p} locale={page.locale} canAct={verified} />
             </Section>
           </div>
 

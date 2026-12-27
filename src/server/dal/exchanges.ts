@@ -8,6 +8,7 @@ import { db } from "../db/client";
 import { exchanges, history, negotiations, offers, proposalRevisions } from "../db/schema";
 import { addDays, calendarDay } from "../domain/dates";
 import { findUnit } from "../domain/catalogue";
+import type { Receipt } from "../domain/interest";
 import { MAX_DAYS_AHEAD, listingRef } from "../domain/listing";
 import {
   countsAsVerifiedOutcome,
@@ -107,6 +108,17 @@ async function cards(siteId: number, rows: Row[]): Promise<ExchangeCard[]> {
       updatedAt: exchange.updatedAt.toISOString(),
     };
   });
+}
+
+/** What arrived in every completed exchange of the site, per listing – uncut, for the totals of the dashboard. */
+export async function listReceipts(viewer: Viewer): Promise<Receipt[]> {
+  const { site } = requireSite(viewer);
+  const rows = await db
+    .select({ offerId: negotiations.offerId, requestId: negotiations.requestId, quantity: exchanges.receivedQuantity, unitKey: exchanges.receivedUnitKey, qualityResult: exchanges.qualityResult })
+    .from(exchanges)
+    .innerJoin(negotiations, eq(exchanges.negotiationId, negotiations.id))
+    .where(and(partyOf(site.id), eq(exchanges.status, "completed")));
+  return rows.map((row) => ({ ...row, qualityResult: row.qualityResult as QualityResult | null }));
 }
 
 /** PG-25: the viewer's exchanges, newest change first, with counts that keep simulated and verified apart (D13). */

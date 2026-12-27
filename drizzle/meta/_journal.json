@@ -29,6 +29,13 @@
       "when": 1798296414069,
       "tag": "0003_heavy_midnight",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798381480885,
+      "tag": "0004_interest_read_marks",
+      "breakpoints": true
     }
   ]
 }

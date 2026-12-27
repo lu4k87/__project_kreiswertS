@@ -13,7 +13,7 @@ import { makeFormatters } from "@/components/offers/format";
 import { searchParamsOf } from "@/components/offers/search-filters";
 import { offerSearchQuery } from "@/server/validation/offers";
 import { platformPage } from "../gate";
-import { InterestActions } from "@/components/interests/interest-actions";
+import { InterestDecisionButtons, MarkInterestsRead } from "@/components/interests/interest-actions";
 
 export default async function NotificationsPage() {
   const page = await platformPage("site", ROUTES.notifications);
@@ -29,7 +29,7 @@ export default async function NotificationsPage() {
     <>
       <PageHeader title={a.title} intro={a.intro} />
 
-      <Section title={p.interests.notices} icon={<BellIcon size={18} />} id="interests" aside={interests.some((item) => !item.read) && <InterestActions t={p} markRead />}>
+      <Section title={p.interests.notices} icon={<BellIcon size={18} />} id="interests" aside={interests.some((item) => !item.read) && <MarkInterestsRead t={p} />}>
         {interests.length === 0 ? <EmptyState title={p.interests.none} /> : (
           <ul className="grid gap-2" data-testid="interest-notifications">
             {interests.map((item) => (
@@ -43,16 +43,13 @@ export default async function NotificationsPage() {
                 {item.held && item.status === "pending" && <p className="text-sm font-semibold text-notice">{p.interests.held}</p>}
                 {item.removed && <p className="text-sm font-semibold text-danger">{p.interests.removed}</p>}
                 {item.proposedQuantity !== null && item.status === "pending" && (
-                  <p className="text-sm font-semibold text-notice">
-                    {p.interests.proposed}: {format.quantity(item.proposedQuantity, item.unitKey)}
-                    {item.priceAmount !== null && ` · ${item.priceAmount === 0 ? p.interests.free : money.format(item.priceAmount)}`}
-                  </p>
+                  <p className="text-sm font-semibold text-notice">{p.interests.proposed}: {format.quantity(item.proposedQuantity, item.unitKey)}</p>
                 )}
                 {item.relatedTitle && <p className="text-sm">{p.interests.related}: {item.relatedTitle}</p>}
                 <time dateTime={item.decidedAt ?? item.createdAt} className="text-xs text-muted">{format.dateTime(item.decidedAt ?? item.createdAt)}</time>
-                {item.status === "pending" && page.viewer.site.status === "verified" && (
-                  (item.received || (item.proposedBySiteId !== null && item.proposedBySiteId !== page.viewer.site.id)) &&
-                  <InterestActions id={item.id} t={p} />
+                {item.proposedQuantity !== null && !item.canDecide && <p className="text-sm">{p.interests.waitingForCounter}</p>}
+                {item.canDecide && page.viewer.site.status === "verified" && (
+                  <InterestDecisionButtons id={item.id} quantity={item.proposedQuantity ?? item.quantity} proposal={item.proposedQuantity !== null} fits={item.fits} t={p} />
                 )}
               </li>
             ))}

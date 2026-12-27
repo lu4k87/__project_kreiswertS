@@ -279,30 +279,83 @@ async function main() {
   check("an invalid unit is rejected", (await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "invalid" })).status === 422);
   check("an interest must use the unit of the listing", (await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 1, unitKey: "t" })).status === 422);
   check("the recipient sees the interest and other sites do not", (await d.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id && item.received && item.quantity === 10) && !(await b.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id));
-  check("a third site cannot decide an interest", (await b.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted" })).status === 404);
-  check("the recipient can accept and the sender sees the decision", (await d.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted" })).status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id && item.status === "accepted" && !item.read));
+  check("a third site cannot decide an interest", (await b.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted", quantity: 10 })).status === 404);
+  check("the recipient can accept and the sender sees the decision", (await d.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted", quantity: 10 })).status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id && item.status === "accepted" && !item.read));
   check("a decision cannot be changed afterwards", (await d.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "declined" })).status === 409);
   const tooMuch = await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 999999, unitKey: "kg", priceAmount: null });
-  check("accepting more than is left of an offer is refused", tooMuch.status === 200 && (await d.post(`/api/my/interests/${tooMuch.json.id}/decision`, { decision: "accepted" })).status === 409);
+  check("accepting more than is left of an offer is refused", tooMuch.status === 200 && (await d.post(`/api/my/interests/${tooMuch.json.id}/decision`, { decision: "accepted", quantity: 999999 })).json?.reason === "EXCEEDS_REMAINING");
   const supply = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: sheetOffer.id, quantity: 10, unitKey: "kg", priceAmount: 0 });
   check("a supplier can offer a quantity free of charge", supply.status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.priceAmount === 0));
   check("the requester can decline and the supplier sees the decision", (await c.post(`/api/my/interests/${supply.json.id}/decision`, { decision: "declined" })).status === 200 && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.status === "declined" && !item.read));
 
-  const adjustable = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: sheetOffer.id, quantity: 10, unitKey: "kg", priceAmount: 0 });
-  check("counterparty workflow fixture is available", adjustable.status === 200);
-  check("a requester can hold and adjust a provider offer", (await c.post(`/api/my/interests/${adjustable.json.id}/hold`, { held: true })).status === 200
-    && (await c.post(`/api/my/interests/${adjustable.json.id}/counter`, { quantity: 4 })).status === 200);
-  check("the provider sees the proposed quantity and can accept it", (await d.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.proposedQuantity === 4 && item.held)
-    && (await d.post(`/api/my/interests/${adjustable.json.id}/decision`, { decision: "accepted" })).status === 200);
-  check("the accepted counter quantity is shared on both dashboards", (await c.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "accepted" && item.quantity === 4));
-  check("an accepted quantity can move to management and becomes pending", (await c.post(`/api/my/interests/${adjustable.json.id}/manage`, {})).status === 200
-    && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "pending" && item.held));
-  check("an adjusted quantity in management requires the provider to accept", (await c.post(`/api/my/interests/${adjustable.json.id}/counter`, { quantity: 3 })).status === 200
-    && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "pending" && item.proposedQuantity === 3));
-  check("the provider can accept the adjusted accepted quantity", (await d.post(`/api/my/interests/${adjustable.json.id}/decision`, { decision: "accepted" })).status === 200
-    && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "accepted" && item.quantity === 3));
-  check("a party can remove an accepted interest and notify the other party", (await c.post(`/api/my/interests/${adjustable.json.id}/remove`, {})).status === 200
-    && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "declined" && item.removed));
+  {
+    // c owns the request, d supplies it; b is not involved
+    const sent = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: sheetOffer.id, quantity: 10, unitKey: "kg", priceAmount: 0 });
+    const id = sent.json.id;
+    const act = (site, action, body = {}) => site.post(`/api/my/interests/${id}/${action}`, body);
+    const seenBy = async (site) => (await site.get("/api/my/interests")).json.interests.find((item) => item.id === id);
+    const accept = (site, quantity) => act(site, "decision", { decision: "accepted", quantity });
+    let [owner, supplier] = [await seenBy(c), await seenBy(d)];
+    check("a new interest is news for the receiver only, who decides", sent.status === 200 && !owner.read && owner.canDecide && supplier.read && !supplier.canDecide);
+    check("accepting without naming the quantity is refused", (await act(c, "decision", { decision: "accepted" })).status === 400);
+    check("a third site cannot hold, change, reopen or remove an interest", (await act(b, "hold", { held: true })).status === 404 && (await act(b, "counter", { quantity: 1 })).status === 404 && (await act(b, "manage")).status === 404 && (await act(b, "remove")).status === 404);
+    check("an open interest can be neither reopened nor removed", (await act(c, "manage")).status === 409 && (await act(c, "remove")).status === 409);
+    check("a quantity of 0 or above the listing cannot be proposed", (await act(c, "counter", { quantity: 0 })).status === 400 && (await act(c, "counter", { quantity: 999999 })).json?.reason === "EXCEEDS_REMAINING");
+
+    check("the requester can hold an offer and propose another quantity", (await act(c, "hold", { held: true })).status === 200 && (await act(c, "counter", { quantity: 9 })).status === 200);
+    [owner, supplier] = [await seenBy(c), await seenBy(d)];
+    check("the proposal is news for the supplier, who now decides", supplier.proposedQuantity === 9 && supplier.quantity === 10 && supplier.held && !supplier.read && supplier.canDecide && owner.read && !owner.canDecide);
+    check("nobody decides on the own proposal", (await accept(c, 9)).status === 409);
+    await act(c, "counter", { quantity: 4 });
+    const stale = await accept(d, 9);
+    check("a quantity changed in the meantime is not accepted unseen", stale.status === 409 && stale.json?.reason === "QUANTITY_CHANGED", `${stale.status} ${stale.text}`);
+
+    const ownerSite = (await db.query("select site_id from auth_users where username = 'site_c'")).rows[0].site_id;
+    await db.query("update sites set verification_status = 'declined' where id = $1", [ownerSite]);
+    const unverified = await accept(d, 4);
+    await db.query("update sites set verification_status = 'verified' where id = $1", [ownerSite]);
+    check("a proposal of a site that is no longer verified cannot be accepted", unverified.status === 409 && unverified.json?.reason === "PARTY_UNAVAILABLE", `${unverified.status} ${unverified.text}`);
+
+    check("the supplier accepts the proposed quantity", (await accept(d, 4)).status === 200);
+    [owner, supplier] = [await seenBy(c), await seenBy(d)];
+    check("… which is news for the requester only", owner.status === "accepted" && owner.quantity === 4 && !owner.read && supplier.read && supplier.proposedQuantity === null && !supplier.held);
+    check("an accepted interest can be reopened, on hold", (await act(c, "manage")).status === 200 && (await seenBy(d)).status === "pending" && (await seenBy(d)).held && !(await seenBy(d)).read);
+    check("… and accepted again with another quantity", (await act(c, "counter", { quantity: 3 })).status === 200 && (await accept(d, 3)).status === 200 && (await seenBy(c)).quantity === 3);
+    check("either site can remove an accepted interest, the other one is told", (await act(c, "remove")).status === 200 && (await seenBy(d)).removed && (await seenBy(d)).status === "declined" && !(await seenBy(d)).read && (await seenBy(c)).read);
+
+    // an old open interest behind more than 100 newer decided ones
+    const old = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: null, quantity: 7.125, unitKey: "kg", priceAmount: 0 });
+    await db.query("update listing_interests set created_at = now() - interval '40 days' where id = $1", [old.json.id]);
+    const filler = (await db.query(
+      `insert into listing_interests (target_kind, request_id, from_site_id, to_site_id, sender_user_id, quantity, unit_key, price_amount, status, decided_at, sender_read_at, receiver_read_at, created_at)
+       select 'request', request_id, from_site_id, to_site_id, sender_user_id, 1, unit_key, 0, 'declined', now(), now(), now(), now() - interval '2 days' from listing_interests, generate_series(1, 101) where id = $1 returning id`,
+      [old.json.id],
+    )).rows.map((row) => row.id);
+    const listed = (await c.get("/api/my/interests")).json.interests;
+    check("unread interests come first, however old they are", listed.length === 100 && listed.slice(0, listed.findIndex((item) => item.read)).some((item) => item.id === old.json.id));
+    await c.post("/api/my/interests/read", {});
+    check("the dashboard still offers the old open interest once it is read", !(await c.get("/api/my/interests")).json.interests.some((item) => item.id === old.json.id) && (await c.get("/dashboard")).text.includes("7,125"));
+    await db.query("delete from listing_interests where id = any($1)", [filler]);
+    check("the old interest is declined", (await c.post(`/api/my/interests/${old.json.id}/decision`, { decision: "declined" })).status === 200);
+  }
+  {
+    // what is left of a listing, and what still works once it has ended
+    const listing = await c.post("/api/my/requests", { ...body, title: "Gesuch für die Restmenge", quantity: 0.8, minLot: null });
+    await c.post(`/api/my/requests/${listing.json.id}/publish`, {});
+    const wish = async (site, quantity) => (await site.post("/api/my/interests", { targetKind: "request", requestId: listing.json.id, offerId: null, quantity, unitKey: body.unitKey, priceAmount: 0 })).json.id;
+    const decide = (id, quantity) => c.post(`/api/my/interests/${id}/decision`, { decision: "accepted", quantity });
+    const seenBy = async (site, id) => (await site.get("/api/my/interests")).json.interests.find((item) => item.id === id);
+    const [first, second] = [await wish(d, 0.1), await wish(b, 0.7)];
+    check("quantities add up without rounding errors (0.1 + 0.7 = 0.8)", (await decide(first, 0.1)).status === 200 && (await seenBy(c, second)).fits && (await decide(second, 0.7)).status === 200);
+    const third = await wish(d, 0.1);
+    check("both sites see that nothing is left", !(await seenBy(c, third)).fits && !(await seenBy(d, third)).fits && (await decide(third, 0.1)).json?.reason === "EXCEEDS_REMAINING");
+    await c.post(`/api/my/requests/${listing.json.id}/close`, { reason: "fulfilled" });
+    const [ownerPage, supplierPage] = [(await c.get("/dashboard")).text, (await b.get("/dashboard")).text];
+    check("the shares of an ended listing stay on both dashboards", ownerPage.includes("Gesuch für die Restmenge") && supplierPage.includes("Gesuch für die Restmenge"));
+    const reopened = await c.post(`/api/my/interests/${first}/manage`, {});
+    check("an ended listing reopens no interest: it could not be accepted again", reopened.status === 409 && reopened.json?.reason === "REQUEST_UNAVAILABLE" && (await seenBy(c, first)).status === "accepted", `${reopened.status} ${reopened.text}`);
+    check("… but its shares can be removed", (await d.post(`/api/my/interests/${first}/remove`, {})).status === 200 && (await seenBy(c, first)).removed);
+  }
   {
     // the unit of a listing is the unit of its interests: t instead of kg would turn 10 kg into 10 t
     const listing = await c.post("/api/my/requests", { ...body, title: "Gesuch für den Einheiten-Test" });
@@ -315,7 +368,7 @@ async function main() {
     check("the unit of a listing stays while an interest uses it", first.status === 200 && changed.status === 422 && changed.json?.fields?.[0]?.code === "UNIT_IN_USE", `${first.status} ${changed.status} ${changed.text.slice(0, 200)}`);
     check("… everything else can still be changed", (await edit({ description: "Neue Beschreibung" })).status === 200);
     await c.post(`/api/my/requests/${listing.json.id}/close`, { reason: "withdrawn" });
-    const late = await c.post(`/api/my/interests/${first.json.id}/decision`, { decision: "accepted" });
+    const late = await c.post(`/api/my/interests/${first.json.id}/decision`, { decision: "accepted", quantity: 10 });
     check("an interest in a closed listing cannot be accepted", late.status === 409 && late.json?.reason === "REQUEST_UNAVAILABLE", `${late.status} ${late.text}`);
     check("… but declined", (await c.post(`/api/my/interests/${first.json.id}/decision`, { decision: "declined" })).status === 200);
   }
